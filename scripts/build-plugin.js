@@ -21,7 +21,7 @@
 // Expects dist/ to be built (npm run build). Publish with scripts/publish-plugin.js.
 import { build } from "esbuild";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "fs";
-import { extname, join, relative } from "path";
+import { basename, extname, join, relative } from "path";
 
 const PLUGIN_DIR = "build/plugin";
 const SERVER_DIR = `${PLUGIN_DIR}/server`;
@@ -131,7 +131,7 @@ function checkPlugin(root) {
   if (files.length > MAX_FILES) problems.push(`${files.length} files, the directory accepts at most ${MAX_FILES}`);
   for (const file of files) {
     const rel = relative(root, file);
-    const base = rel.split("/").pop();
+    const base = basename(rel);
     if (!ALLOWED_EXT.has(extname(base).toLowerCase()) && !LICENSE_RE.test(base)) problems.push(`${rel}: file type not accepted`);
     if (base.endsWith(".d.ts") || base.endsWith(".map")) problems.push(`${rel}: not needed at runtime`);
     const { size } = statSync(file);
