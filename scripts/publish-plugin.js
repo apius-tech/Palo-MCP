@@ -1,10 +1,10 @@
 // Publishes build/plugin/ (see scripts/build-plugin.js) as a new commit on the
 // claude-plugin branch, which Anthropic's plugin directory tracks.
 //
-// The plugin ships a built server bundle, and main is protected — CI releases
+// The plugin ships the built server and its npm dependencies, and main is protected — CI releases
 // (scripts/ci-release.js) can't commit to it. A separate branch holding only
 // the assembled plugin at its root lets both release paths keep the directory
-// current, and keeps the 3 MB bundle out of main's history.
+// current, and keeps those generated files out of main's history.
 //
 // Uses git plumbing with a throwaway index, so the working tree and the current
 // branch are never touched.

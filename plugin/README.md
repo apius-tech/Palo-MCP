@@ -34,7 +34,7 @@ Leave both settings empty and create `~/.config/panos-mcp/firewalls.json`:
 }
 ```
 
-Restrict it with `chmod 600 ~/.config/panos-mcp/firewalls.json`, because the plugin's bundled server can't reach the OS keychain and reads keys from this file in plaintext. For the same reason, keys that the standalone `panos-keygen` tool moved into your keychain aren't visible to the plugin: add `api_key` back to those entries. With more than one entry, every tool takes a `firewall` parameter. Ask Claude to run `list_firewalls` to see the configured targets. Set `PANOS_FIREWALLS_CONFIG` to use a different path.
+Restrict it with `chmod 600 ~/.config/panos-mcp/firewalls.json`, because the plugin's server can't reach the OS keychain and reads keys from this file in plaintext. For the same reason, keys that the standalone `panos-keygen` tool moved into your keychain aren't visible to the plugin: add `api_key` back to those entries. With more than one entry, every tool takes a `firewall` parameter. Ask Claude to run `list_firewalls` to see the configured targets. Set `PANOS_FIREWALLS_CONFIG` to use a different path.
 
 If you set a host and API key in the plugin settings, they're used only when `firewalls.json` doesn't exist.
 
@@ -52,7 +52,7 @@ Changes are staged in the candidate configuration and only reach the running fir
 
 ## What the plugin runs and sends
 
-- **Runs**: `node server/index.cjs`, a bundled build of the [PanOS MCP server](https://github.com/apius-tech/Palo-MCP) source in this repository's `main` branch. It doesn't download or install anything.
+- **Runs**: `node server/index.mjs`, the [PanOS MCP server](https://github.com/apius-tech/Palo-MCP) built from this repository's `main` branch as readable, unminified JavaScript. `server/node_modules/` holds only the files of its npm dependencies that the server loads, unchanged and with their licenses. It doesn't download or install anything.
 - **Sends**: HTTPS requests to the PAN-OS XML API of the firewall hosts you configure, carrying your API key and the queries and changes Claude makes. If `PANOS_PROXY`, `HTTPS_PROXY`, `HTTP_PROXY`, or `ALL_PROXY` is set in your environment, requests go through that proxy.
 - **Reads**: the plugin settings above and `~/.config/panos-mcp/firewalls.json` (or the path in `PANOS_FIREWALLS_CONFIG`).
 - **Writes**: nothing.
