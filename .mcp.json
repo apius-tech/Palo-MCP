@@ -2,7 +2,7 @@
   "mcpServers": {
     "panos": {
       "command": "node",
-      "args": ["${CLAUDE_PLUGIN_ROOT}/server/index.cjs"],
+      "args": ["${CLAUDE_PLUGIN_ROOT}/server/index.mjs"],
       "env": {
         "PANOS_HOST": "${user_config.host}",
         "PANOS_API_KEY": "${user_config.api_key}"
