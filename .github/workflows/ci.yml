@@ -5,7 +5,11 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-  # Dispatched by dependabot-auto-merge.yml after it merges a PR.
+  # Dependabot PRs are merged with GITHUB_TOKEN, and GitHub starts no workflow
+  # for that: no push run, no "closed" run. This daily run on main covers them,
+  # and release.yml follows it (it ships only if production deps changed).
+  schedule:
+    - cron: '17 4 * * *'
   workflow_dispatch:
 
 permissions:
