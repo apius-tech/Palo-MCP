@@ -32,6 +32,19 @@
       "description": "PAN-OS XML API key for that host. Stored in your system's secure credential store. Prefer a key for a read-only admin role.",
       "sensitive": true,
       "default": ""
+    },
+    "verify_ssl": {
+      "type": "boolean",
+      "title": "Verify TLS certificate",
+      "description": "Check the firewall's TLS certificate. Turn on if it has a certificate your system trusts; leave off for a self-signed one.",
+      "default": false
+    },
+    "proxy_url": {
+      "type": "string",
+      "title": "Proxy URL",
+      "description": "Only if the firewall is reachable through a proxy: http://, https://, socks5h:// or socks4a://, with user:password@ if the proxy needs it. Stored in your system's secure credential store.",
+      "sensitive": true,
+      "default": ""
     }
   }
 }

@@ -1,30 +1,38 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { McpServer } from "@modelcontextprotocol/server";
+import { z } from "zod";
 import { executeOpCommand, getConfig, formatResponse, resolveTarget, isApiError } from "../api/client.js";
 import { firewallName } from "../schemas/panos.js";
 
 export function registerThreatTools(server: McpServer) {
-  server.tool(
+  server.registerTool(
     "get_wildfire_status",
-    "[READ-ONLY] Retrieves WildFire cloud connection status and statistics. Executes: show wildfire status.",
     {
-      firewall: firewallName,
+      title: "Get Wildfire Status",
+      description: "[READ-ONLY] Retrieves WildFire cloud connection status and statistics. Executes: show wildfire status.",
+      inputSchema: z.object({
+        firewall: firewallName,
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
-    { title: "Get Wildfire Status", readOnlyHint: true, destructiveHint: false },
     async ({ firewall }) => {
       const target = resolveTarget(firewall);
       if (isApiError(target)) return formatResponse(target);
       const result = await executeOpCommand("<show><wildfire><status></status></wildfire></show>", target);
       return formatResponse(result);
-    }
+    },
   );
 
-  server.tool(
+  server.registerTool(
     "get_antivirus_version",
-    "[READ-ONLY] Retrieves current antivirus, threat, and WildFire signature versions and release dates. Executes: show system info (extracts signature fields).",
     {
-      firewall: firewallName,
+      title: "Get Antivirus Version",
+      description:
+        "[READ-ONLY] Retrieves current antivirus, threat, and WildFire signature versions and release dates. Executes: show system info (extracts signature fields).",
+      inputSchema: z.object({
+        firewall: firewallName,
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
-    { title: "Get Antivirus Version", readOnlyHint: true, destructiveHint: false },
     async ({ firewall }) => {
       const target = resolveTarget(firewall);
       if (isApiError(target)) return formatResponse(target);
@@ -41,36 +49,42 @@ export function registerThreatTools(server: McpServer) {
         };
       }
       return formatResponse(result);
-    }
+    },
   );
 
-  server.tool(
+  server.registerTool(
     "get_content_versions",
-    "[READ-ONLY] Retrieves available content update versions (antivirus, applications, threats). Executes: request content upgrade info.",
     {
-      firewall: firewallName,
+      title: "Get Content Versions",
+      description: "[READ-ONLY] Retrieves available content update versions (antivirus, applications, threats). Executes: request content upgrade info.",
+      inputSchema: z.object({
+        firewall: firewallName,
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
-    { title: "Get Content Versions", readOnlyHint: true, destructiveHint: false },
     async ({ firewall }) => {
       const target = resolveTarget(firewall);
       if (isApiError(target)) return formatResponse(target);
       const result = await executeOpCommand("<request><content><upgrade><info></info></upgrade></content></request>", target);
       return formatResponse(result);
-    }
+    },
   );
 
-  server.tool(
+  server.registerTool(
     "get_url_categories",
-    "[READ-ONLY] Retrieves predefined URL filtering categories. Reads config at: /config/predefined/pan-url-categories.",
     {
-      firewall: firewallName,
+      title: "Get URL Categories",
+      description: "[READ-ONLY] Retrieves predefined URL filtering categories. Reads config at: /config/predefined/pan-url-categories.",
+      inputSchema: z.object({
+        firewall: firewallName,
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
-    { title: "Get URL Categories", readOnlyHint: true, destructiveHint: false },
     async ({ firewall }) => {
       const target = resolveTarget(firewall);
       if (isApiError(target)) return formatResponse(target);
       const result = await getConfig("/config/predefined/pan-url-categories", target);
       return formatResponse(result);
-    }
+    },
   );
 }

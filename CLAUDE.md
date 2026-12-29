@@ -46,4 +46,9 @@ PANOS_API_KEY=<api-key>
 
 ## Key Patterns
 
+- MCP SDK v2 (`@modelcontextprotocol/server`), spec 2026-07-28. `serveStdio(createServer)` also serves older clients that use the `initialize` handshake.
+- Tools: `server.registerTool(name, { title, description, inputSchema: z.object({...}), annotations }, handler)`. Set `readOnlyHint`, `destructiveHint` and `openWorldHint` on each; add `idempotentHint: true` to staged config writes, not to commit or push.
+- Return `formatResponse(result)`: it sets `isError` on failure, so the model sees that a call failed.
+- Don't send credentials from general environment variables. In the plugin they come from `userConfig` with `sensitive: true`.
+
 <!-- TODO: Document project-specific patterns as they emerge -->

@@ -140,3 +140,19 @@ describe("describeProxy", () => {
     expect(describeProxy({})).toBeNull();
   });
 });
+
+describe("PANOS_IGNORE_AMBIENT_PROXY_AUTH", () => {
+  const url = "http://user:secret@proxy.example.test:3128";
+
+  it("drops credentials from general-purpose variables but keeps the proxy", () => {
+    const proxy = resolveProxyFromEnv({ HTTPS_PROXY: url, PANOS_IGNORE_AMBIENT_PROXY_AUTH: "1" });
+    expect(proxy).toMatchObject({ host: "proxy.example.test", port: 3128 });
+    expect(proxy?.username).toBeUndefined();
+    expect(proxy?.password).toBeUndefined();
+  });
+
+  it("keeps credentials from PANOS_PROXY, and everywhere when unset", () => {
+    expect(resolveProxyFromEnv({ PANOS_PROXY: url, PANOS_IGNORE_AMBIENT_PROXY_AUTH: "1" })?.password).toBe("secret");
+    expect(resolveProxyFromEnv({ HTTPS_PROXY: url })?.password).toBe("secret");
+  });
+});

@@ -204,6 +204,7 @@ If your firewall is reachable only via a proxy (management network behind a jump
 | `HTTPS_PROXY` / `https_proxy` | Standard — same semantics as most HTTP clients. |
 | `HTTP_PROXY` / `http_proxy` | Fallback. |
 | `ALL_PROXY` / `all_proxy` | Fallback (common for SOCKS). |
+| `PANOS_IGNORE_AMBIENT_PROXY_AUTH` | Set to `1` to drop `user:pass` from the three standard variables above, so only credentials in `PANOS_PROXY` are used. The Claude plugin sets it. |
 | `NO_PROXY` / `no_proxy` | Comma-separated list of hostnames/suffixes to bypass. `*` disables proxying entirely. Ignored when `PANOS_PROXY` is set. |
 
 Supported URL schemes:
@@ -220,7 +221,7 @@ Example — SOCKS5 with remote DNS:
 export PANOS_PROXY=socks5h://10.0.1.168:2080
 ```
 
-Self-signed firewall certificates are accepted through the proxy tunnel (the server already disables cert validation for the PanOS target).
+The firewall's certificate is not checked by default, because most firewalls use a self-signed one. To check it, add `"verify_ssl": true` to the entry in `firewalls.json`, or set `PANOS_VERIFY_SSL=1` next to `PANOS_HOST` in single-firewall mode.
 
 ## Development
 

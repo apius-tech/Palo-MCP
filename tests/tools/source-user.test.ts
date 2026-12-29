@@ -18,7 +18,7 @@ import { registerCertificatesTools } from "../../src/tools/certificates.js";
 type Handler = (args: Record<string, unknown>) => Promise<unknown>;
 const handlers = new Map<string, Handler>();
 const fakeServer = {
-  tool: (name: string, ...rest: unknown[]) => {
+  registerTool: (name: string, ...rest: unknown[]) => {
     handlers.set(name, rest[rest.length - 1] as Handler);
   },
 };

@@ -19,6 +19,10 @@ import { SocksClient } from "socks";
  *   - socks4://[user@]host:port      — SOCKS4
  *   - socks4a://[user@]host:port     — SOCKS4a (proxy-side DNS)
  *
+ * PANOS_IGNORE_AMBIENT_PROXY_AUTH=1 drops user:pass from the general-purpose
+ * variables (2-4), so only credentials given to this server in PANOS_PROXY are
+ * ever sent. The Claude plugin sets it.
+ *
  * NO_PROXY (comma-separated): bypassed unless PANOS_PROXY is set. Entries may be
  * exact hostnames, suffixes (".example.com" or "example.com"), or "*" to bypass all.
  */
@@ -94,7 +98,11 @@ export function resolveProxyFromEnv(env: NodeJS.ProcessEnv = process.env): Parse
     const raw = env[name]?.trim();
     if (!raw) continue;
     const parsed = parseProxyUrl(raw, name, forced);
-    if (parsed) return parsed;
+    if (!parsed) continue;
+    if (!forced && env.PANOS_IGNORE_AMBIENT_PROXY_AUTH === "1") {
+      return { ...parsed, username: undefined, password: undefined };
+    }
+    return parsed;
   }
   return null;
 }
