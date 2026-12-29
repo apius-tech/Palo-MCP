@@ -2,10 +2,15 @@
   "mcpServers": {
     "panos": {
       "command": "node",
-      "args": ["${CLAUDE_PLUGIN_ROOT}/server/index.mjs"],
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/server/index.mjs"
+      ],
       "env": {
         "PANOS_HOST": "${user_config.host}",
-        "PANOS_API_KEY": "${user_config.api_key}"
+        "PANOS_API_KEY": "${user_config.api_key}",
+        "PANOS_VERIFY_SSL": "${user_config.verify_ssl}",
+        "PANOS_PROXY": "${user_config.proxy_url}",
+        "PANOS_IGNORE_AMBIENT_PROXY_AUTH": "1"
       }
     }
   }

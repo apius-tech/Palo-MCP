@@ -20,15 +20,17 @@ Enable the plugin and fill in:
 
 - **Firewall host**: hostname or IP of the firewall or Panorama, for example `fw.example.com`
 - **API key**: a PAN-OS XML API key for that host. Generate it in the firewall web UI under Device > Administrators > your admin > Generate API Key. Claude Code keeps it in your system's secure credential store.
+- **Verify TLS certificate** (optional): turn it on if the firewall has a certificate your system trusts. It's off by default because most firewalls use a self-signed one.
+- **Proxy URL** (optional): only if the firewall is reachable through a proxy, for example `socks5h://user:password@proxy.example.com:1080`. It's kept in the secure credential store too.
 
 ### Several firewalls, or Cowork
 
-Leave both settings empty and create `~/.config/panos-mcp/firewalls.json`:
+Leave the host and API key empty and create `~/.config/panos-mcp/firewalls.json`:
 
 ```json
 {
   "firewalls": [
-    { "name": "hq-fw", "host": "fw-hq.example.com", "api_key": "<api-key-for-hq-fw>" },
+    { "name": "hq-fw", "host": "fw-hq.example.com", "api_key": "<api-key-for-hq-fw>", "verify_ssl": true },
     { "name": "panorama", "host": "panorama.example.com", "api_key": "<api-key-for-panorama>" }
   ]
 }
@@ -52,8 +54,8 @@ Changes are staged in the candidate configuration and only reach the running fir
 
 ## What the plugin runs and sends
 
-- **Runs**: `node server/index.mjs`, the [PanOS MCP server](https://github.com/apius-tech/Palo-MCP) built from this repository's `main` branch as readable, unminified JavaScript. `server/node_modules/` holds only the files of its npm dependencies that the server loads, unchanged and with their licenses. It doesn't download or install anything.
-- **Sends**: HTTPS requests to the PAN-OS XML API of the firewall hosts you configure, carrying your API key and the queries and changes Claude makes. If `PANOS_PROXY`, `HTTPS_PROXY`, `HTTP_PROXY`, or `ALL_PROXY` is set in your environment, requests go through that proxy.
+- **Runs**: `node server/index.mjs`, the [PanOS MCP server](https://github.com/apius-tech/Palo-MCP) built from this repository's `main` branch as readable, unminified JavaScript. `server/node_modules/` holds only the files of its npm dependencies that the server loads, with their licenses. They are unchanged except for two files of the MCP SDK, which say so in their first line: one has its comments removed, the other picks a smaller schema validator. It doesn't download or install anything.
+- **Sends**: HTTPS requests to the PAN-OS XML API of the firewall hosts you configure, carrying your API key and the queries and changes Claude makes. They go through the proxy from the **Proxy URL** setting, or, without one, through the proxy in your `HTTPS_PROXY`, `HTTP_PROXY`, or `ALL_PROXY`. A user name and password in those environment variables are ignored and never sent: a proxy that needs a login goes in the setting.
 - **Reads**: the plugin settings above and `~/.config/panos-mcp/firewalls.json` (or the path in `PANOS_FIREWALLS_CONFIG`).
 - **Writes**: nothing.
 
