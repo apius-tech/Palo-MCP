@@ -205,6 +205,7 @@ If your firewall is reachable only via a proxy (management network behind a jump
 | `HTTP_PROXY` / `http_proxy` | Fallback. |
 | `ALL_PROXY` / `all_proxy` | Fallback (common for SOCKS). |
 | `PANOS_IGNORE_AMBIENT_PROXY_AUTH` | Set to `1` to drop `user:pass` from the three standard variables above, so only credentials in `PANOS_PROXY` are used. The Claude plugin sets it. |
+| `PANOS_PROXY_VERIFY_SSL` | The certificate of an `https://` proxy is checked. Set to `0` for a proxy with a self-signed certificate. |
 | `NO_PROXY` / `no_proxy` | Comma-separated list of hostnames/suffixes to bypass. `*` disables proxying entirely. Ignored when `PANOS_PROXY` is set. |
 
 Supported URL schemes:

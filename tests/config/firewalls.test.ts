@@ -274,6 +274,13 @@ describe("firewalls config", () => {
       expect(data.firewalls).toHaveLength(1);
     });
 
+    it("keeps an existing verify_ssl when the caller does not set it", async () => {
+      writeConfig({ firewalls: [{ name: "fw1", host: "10.0.1.1", verify_ssl: true }] });
+      await saveFirewallEntry({ name: "fw1", host: "10.0.1.1", api_key: "new-key" });
+      expect(JSON.parse(readFileSync(tmpConfig, "utf-8")).firewalls[0].verify_ssl).toBe(true);
+      expect(resolveFirewall("fw1")?.verify_ssl).toBe(true);
+    });
+
     it("updates in-memory entries and keyMap after save", async () => {
       await loadFirewallConfig();
       expect(getFirewallEntries()).toHaveLength(0);

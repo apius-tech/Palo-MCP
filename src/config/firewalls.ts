@@ -141,9 +141,9 @@ export function getFirewallEntries(): Array<{ name: string; host: string; verify
   return entries;
 }
 
-export async function saveFirewallEntry(entry: FirewallEntry): Promise<void> {
+/** Without verify_ssl, an entry that already exists keeps its setting. */
+export async function saveFirewallEntry(input: Omit<FirewallEntry, "verify_ssl"> & { verify_ssl?: boolean }): Promise<void> {
   await initKeychain();
-  entry = { ...entry, host: sanitizeHost(entry.host) };
   const configPath = getConfigPath();
   mkdirSync(dirname(configPath), { recursive: true, mode: 0o700 });
 
@@ -155,6 +155,13 @@ export async function saveFirewallEntry(entry: FirewallEntry): Promise<void> {
   } catch {
     config = { firewalls: [] };
   }
+
+  const saved = config.firewalls.find((e) => e.name === input.name);
+  const entry: FirewallEntry = {
+    ...input,
+    host: sanitizeHost(input.host),
+    verify_ssl: input.verify_ssl ?? saved?.verify_ssl ?? false,
+  };
 
   if (isKeychainAvailable()) {
     await setKey(entry.name, entry.api_key);

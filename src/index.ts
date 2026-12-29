@@ -65,9 +65,12 @@ async function main() {
       "and re-run `panos-mcp keygen` to migrate keys to secure storage.\n"
     );
   }
-  const proxy = describeProxy();
-  if (proxy) {
-    console.error(`PanOS proxy: ${proxy}`);
+  try {
+    const proxy = describeProxy();
+    if (proxy) console.error(`PanOS proxy: ${proxy}`);
+  } catch (error) {
+    // Keep serving: every request then reports this same problem to the user.
+    console.error(`[panos-mcp] ERROR: ${error instanceof Error ? error.message : String(error)}`);
   }
   // Serves both the 2026-07-28 protocol and clients that still use the
   // initialize handshake (2025-11-25 and older) from the same factory.

@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { build } from "esbuild";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -19,12 +20,16 @@ async function exchange(messages: Array<Record<string, unknown>>): Promise<any[]
   const child = spawn(process.execPath, [entry], { env, stdio: ["pipe", "pipe", "ignore"] });
   const expected = messages.filter((m) => "id" in m).length;
   const replies: any[] = [];
-  for (const m of messages) child.stdin.write(JSON.stringify({ jsonrpc: "2.0", ...m }) + "\n");
-  for await (const line of createInterface({ input: child.stdout })) {
-    replies.push(JSON.parse(line));
-    if (replies.length === expected) break;
+  try {
+    for (const m of messages) child.stdin.write(JSON.stringify({ jsonrpc: "2.0", ...m }) + "\n");
+    for await (const line of createInterface({ input: child.stdout })) {
+      replies.push(JSON.parse(line));
+      if (replies.length === expected) break;
+    }
+  } finally {
+    const exited = once(child, "exit");
+    if (child.exitCode === null && child.kill()) await exited;
   }
-  child.kill();
   return replies.sort((a, b) => a.id - b.id);
 }
 
