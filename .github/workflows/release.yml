@@ -29,13 +29,13 @@ concurrency:
 
 jobs:
   release:
-    # Only CI runs for commits on main itself (push, or the dispatch that
-    # dependabot-auto-merge.yml fires) — never pull_request runs.
+    # Only CI runs for commits on main itself (push, the daily run that picks
+    # up Dependabot merges, or a manual one) — never pull_request runs.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.head_branch == 'main' &&
-       contains(fromJSON('["push", "workflow_dispatch"]'), github.event.workflow_run.event))
+       contains(fromJSON('["push", "schedule", "workflow_dispatch"]'), github.event.workflow_run.event))
     runs-on: ubuntu-latest
     permissions:
       contents: write
