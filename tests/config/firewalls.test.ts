@@ -42,6 +42,7 @@ describe("firewalls config", () => {
     delete process.env.PANOS_FIREWALLS_CONFIG;
     delete process.env.PANOS_HOST;
     delete process.env.PANOS_API_KEY;
+    delete process.env.PANOS_VERIFY_SSL;
   });
 
   describe("no config file — env var fallback", () => {
@@ -58,6 +59,15 @@ describe("firewalls config", () => {
       process.env.PANOS_HOST = "10.0.0.1";
       process.env.PANOS_API_KEY = "key123";
       expect(resolveFirewall()).toEqual({ name: "env", host: "10.0.0.1", api_key: "key123", verify_ssl: false });
+    });
+
+    it("PANOS_VERIFY_SSL turns certificate checks on", () => {
+      process.env.PANOS_HOST = "10.0.0.1";
+      process.env.PANOS_API_KEY = "key123";
+      process.env.PANOS_VERIFY_SSL = "true";
+      expect(resolveFirewall()?.verify_ssl).toBe(true);
+      process.env.PANOS_VERIFY_SSL = "false";
+      expect(resolveFirewall()?.verify_ssl).toBe(false);
     });
 
     it("isMultiFirewall returns false", () => {
@@ -167,6 +177,14 @@ describe("firewalls config", () => {
       });
     });
 
+    it("keeps verify_ssl in the rewritten JSON", async () => {
+      writeConfig({ firewalls: [{ name: "fw1", host: "10.0.1.1", api_key: "key1", verify_ssl: true }] });
+      await loadFirewallConfig();
+      expect(JSON.parse(readFileSync(tmpConfig, "utf-8")).firewalls[0]).toEqual({ name: "fw1", host: "10.0.1.1", verify_ssl: true });
+      await loadFirewallConfig();
+      expect(resolveFirewall("fw1")?.verify_ssl).toBe(true);
+    });
+
     it("does not migrate when keychain unavailable", async () => {
       vi.mocked(isKeychainAvailable).mockReturnValue(false);
       writeConfig({
@@ -254,6 +272,13 @@ describe("firewalls config", () => {
       expect(vi.mocked(setKey)).toHaveBeenCalledWith("fw1", "new-key");
       const data = JSON.parse(readFileSync(tmpConfig, "utf-8"));
       expect(data.firewalls).toHaveLength(1);
+    });
+
+    it("keeps an existing verify_ssl when the caller does not set it", async () => {
+      writeConfig({ firewalls: [{ name: "fw1", host: "10.0.1.1", verify_ssl: true }] });
+      await saveFirewallEntry({ name: "fw1", host: "10.0.1.1", api_key: "new-key" });
+      expect(JSON.parse(readFileSync(tmpConfig, "utf-8")).firewalls[0].verify_ssl).toBe(true);
+      expect(resolveFirewall("fw1")?.verify_ssl).toBe(true);
     });
 
     it("updates in-memory entries and keyMap after save", async () => {

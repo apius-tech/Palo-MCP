@@ -1,3 +1,4 @@
+import type { CallToolResult } from "@modelcontextprotocol/server";
 import { XMLParser } from "fast-xml-parser";
 import { fetch } from "undici";
 import { resolveFirewall, isMultiFirewall } from "../config/firewalls.js";
@@ -313,10 +314,11 @@ export async function commitAll(cmd: string, target?: FirewallTarget): Promise<A
   }
 }
 
-export function formatResponse(result: ApiResponse): { content: Array<{ type: "text"; text: string }> } {
+export function formatResponse(result: ApiResponse): CallToolResult {
   if (!result.success) {
     return {
       content: [{ type: "text", text: `Error: ${result.error}` }],
+      isError: true,
     };
   }
 

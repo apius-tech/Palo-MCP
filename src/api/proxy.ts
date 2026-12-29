@@ -19,6 +19,13 @@ import { SocksClient } from "socks";
  *   - socks4://[user@]host:port      — SOCKS4
  *   - socks4a://[user@]host:port     — SOCKS4a (proxy-side DNS)
  *
+ * PANOS_IGNORE_AMBIENT_PROXY_AUTH=1 drops user:pass from the general-purpose
+ * variables (2-4), so only credentials given to this server in PANOS_PROXY are
+ * ever sent. The Claude plugin sets it.
+ *
+ * The certificate of an https:// proxy is checked; PANOS_PROXY_VERIFY_SSL=0
+ * turns that off for a self-signed one.
+ *
  * NO_PROXY (comma-separated): bypassed unless PANOS_PROXY is set. Entries may be
  * exact hostnames, suffixes (".example.com" or "example.com"), or "*" to bypass all.
  */
@@ -94,7 +101,16 @@ export function resolveProxyFromEnv(env: NodeJS.ProcessEnv = process.env): Parse
     const raw = env[name]?.trim();
     if (!raw) continue;
     const parsed = parseProxyUrl(raw, name, forced);
-    if (parsed) return parsed;
+    if (!parsed) {
+      // An explicit proxy that can't be used must not turn into a direct
+      // connection. The value may hold a password, so it's not in the message.
+      if (forced) throw new Error(`${name} is not a valid proxy URL. Use http, https, socks5, socks5h, socks4 or socks4a://[user:pass@]host:port.`);
+      continue;
+    }
+    if (!forced && env.PANOS_IGNORE_AMBIENT_PROXY_AUTH === "1") {
+      return { ...parsed, username: undefined, password: undefined };
+    }
+    return parsed;
   }
   return null;
 }
@@ -139,7 +155,7 @@ export function buildDispatcher(targetUrl: string, verifySSL = false, env: NodeJ
   switch (proxy.scheme) {
     case "http":
     case "https":
-      return buildHttpProxyAgent(proxy, verifySSL);
+      return buildHttpProxyAgent(proxy, verifySSL, !/^(0|false)$/i.test(env.PANOS_PROXY_VERIFY_SSL?.trim() ?? ""));
     case "socks5":
     case "socks5h":
     case "socks4":
@@ -152,14 +168,14 @@ function defaultAgent(verifySSL: boolean): Agent {
   return new Agent({ connect: { rejectUnauthorized: verifySSL } });
 }
 
-function buildHttpProxyAgent(proxy: ParsedProxy, verifySSL: boolean): ProxyAgent {
+function buildHttpProxyAgent(proxy: ParsedProxy, verifySSL: boolean, verifyProxySSL: boolean): ProxyAgent {
   const { scheme, host, port, username, password } = proxy;
   const auth = username ? `${encodeURIComponent(username)}:${encodeURIComponent(password ?? "")}@` : "";
   const uri = `${scheme}://${auth}${host}:${port}`;
   return new ProxyAgent({
     uri,
     requestTls: { rejectUnauthorized: verifySSL },
-    proxyTls: { rejectUnauthorized: false },
+    proxyTls: { rejectUnauthorized: verifyProxySSL },
   });
 }
 
@@ -208,7 +224,7 @@ function buildSocksAgent(proxy: ParsedProxy, verifySSL: boolean): Agent {
 export function describeProxy(env: NodeJS.ProcessEnv = process.env): string | null {
   const proxy = resolveProxyFromEnv(env);
   if (!proxy) return null;
-  const creds = proxy.username ? `${proxy.username}:***@` : "";
+  const creds = proxy.username || proxy.password ? "***@" : "";
   return `${proxy.scheme}://${creds}${proxy.host}:${proxy.port} (from ${proxy.source})`;
 }
 

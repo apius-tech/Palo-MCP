@@ -9,6 +9,9 @@
 //   - server/node_modules/... the npm files that code actually reaches, copied
 //                             unchanged with each package's package.json and
 //                             license, so Node resolves them as usual.
+//                             Two exceptions, both in the MCP SDK: a file over
+//                             the size limit ships without its doc comments
+//                             (stripComments), and one is replaced (REPLACED).
 // Which dependency files are reachable comes from an esbuild metafile of the
 // full graph, resolved with Node's own conditions so the copies match what
 // Node loads at runtime. checkPlugin() enforces the validator's limits.
@@ -19,7 +22,7 @@
 // needs bumping by hand.
 //
 // Expects dist/ to be built (npm run build). Publish with scripts/publish-plugin.js.
-import { build } from "esbuild";
+import { build, transform } from "esbuild";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "fs";
 import { basename, extname, join, relative } from "path";
 
@@ -35,6 +38,21 @@ const LICENSE_RE = /^(licen[cs]e|copying|notice)([.-][\w.-]+)?$/i;
 // Native, so it can't ship; src/config/keychain.ts imports it lazily and falls
 // back to firewalls.json when it's missing.
 const EXTERNAL = ["@napi-rs/keyring"];
+
+// The SDK's default JSON Schema validator is a 290 KB prebuilt Ajv, over the
+// size limit. Use the small one the SDK ships for other runtimes instead. Our
+// tools validate with zod, so neither runs.
+const SDK_DIST = "node_modules/@modelcontextprotocol/server/dist";
+const smallValidator = readFileSync(`${SDK_DIST}/shimsBrowser.mjs`, "utf8").match(/^import \{ t as CfWorkerJsonSchemaValidator \} from "[^"]+";/m)?.[0];
+if (!smallValidator) throw new Error("MCP SDK layout changed: update REPLACED in scripts/build-plugin.js");
+const REPLACED = {
+  [`${SDK_DIST}/shimsNode.mjs`]: `// Changed by PanOS MCP's scripts/build-plugin.js: the SDK's Cloudflare validator replaces Ajv.
+${smallValidator}
+import process from "node:process";
+
+export { CfWorkerJsonSchemaValidator as DefaultJsonSchemaValidator, process };
+`,
+};
 
 const FILES = [
   // The directory reads the listing icon from here only on the first save.
@@ -92,6 +110,12 @@ const { metafile } = await build({
   write: false,
   metafile: true,
   external: EXTERNAL,
+  plugins: [{
+    name: "replaced",
+    setup({ onLoad }) {
+      onLoad({ filter: /shimsNode\.mjs$/ }, ({ path }) => ({ contents: REPLACED[relative(".", path).replaceAll("\\", "/")] }));
+    },
+  }],
 });
 
 const packageDirs = new Set();
@@ -100,6 +124,8 @@ for (const input of Object.keys(metafile.inputs)) {
   if (!match) continue; // our own dist/ file, already in index.mjs
   if (!input.startsWith("node_modules/")) throw new Error(`Unexpected input outside node_modules: ${input}`);
   cpSync(input, join(SERVER_DIR, input));
+  if (REPLACED[input]) writeFileSync(join(SERVER_DIR, input), REPLACED[input]);
+  else if (statSync(input).size > MAX_FILE_BYTES) writeFileSync(join(SERVER_DIR, input), await stripComments(input));
   packageDirs.add(match[1]);
 }
 // Each copied package keeps its license: a license file, or at least the
@@ -117,6 +143,16 @@ if (unlicensed.length) {
 
 checkPlugin(PLUGIN_DIR);
 console.log(`Plugin ${name} v${version} assembled in ${PLUGIN_DIR}/ (${packageDirs.size} npm packages).`);
+
+// Drops doc comments that start a line, then proves the code is the same by
+// comparing the minified output.
+async function stripComments(file) {
+  const source = readFileSync(file, "utf8");
+  const stripped = source.replace(/^[ \t]*\/\*\*[\s\S]*?\*\/\r?\n/gm, "");
+  const minify = async (code) => (await transform(code, { minify: true, format: "esm", legalComments: "none" })).code;
+  if ((await minify(source)) !== (await minify(stripped))) throw new Error(`Removing comments changed the code of ${file}`);
+  return `// Doc comments removed by PanOS MCP's scripts/build-plugin.js to fit the plugin directory's file size limit.\n${stripped}`;
+}
 
 function listFiles(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

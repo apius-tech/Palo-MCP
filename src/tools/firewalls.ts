@@ -1,12 +1,17 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { McpServer } from "@modelcontextprotocol/server";
+import { z } from "zod";
 import { getFirewallEntries, isMultiFirewall } from "../config/firewalls.js";
 
 export function registerFirewallTools(server: McpServer) {
-  server.tool(
+  server.registerTool(
     "list_firewalls",
-    "[READ-ONLY] Lists all configured firewall targets. Shows names and hosts (never API keys). Indicates whether the 'firewall' parameter is required for other tools.",
-    {},
-    { title: "List Firewalls", readOnlyHint: true, destructiveHint: false },
+    {
+      title: "List Firewalls",
+      description:
+        "[READ-ONLY] Lists all configured firewall targets. Shows names and hosts (never API keys). Indicates whether the 'firewall' parameter is required for other tools.",
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    },
     async () => {
       const entries = getFirewallEntries();
       const multi = isMultiFirewall();
@@ -38,6 +43,6 @@ export function registerFirewallTools(server: McpServer) {
       return {
         content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }],
       };
-    }
+    },
   );
 }

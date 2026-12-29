@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  buildDispatcher,
   parseProxyUrl,
   resolveProxyFromEnv,
   shouldBypassProxy,
@@ -127,7 +128,7 @@ describe("describeProxy", () => {
   it("formats with masked credentials", () => {
     expect(
       describeProxy({ PANOS_PROXY: "socks5h://alice:secret@10.0.1.168:2080" })
-    ).toBe("socks5h://alice:***@10.0.1.168:2080 (from PANOS_PROXY)");
+    ).toBe("socks5h://***@10.0.1.168:2080 (from PANOS_PROXY)");
   });
 
   it("formats without creds when none present", () => {
@@ -138,5 +139,29 @@ describe("describeProxy", () => {
 
   it("returns null when no proxy configured", () => {
     expect(describeProxy({})).toBeNull();
+  });
+});
+
+describe("PANOS_IGNORE_AMBIENT_PROXY_AUTH", () => {
+  const url = "http://user:secret@proxy.example.test:3128";
+
+  it("drops credentials from general-purpose variables but keeps the proxy", () => {
+    const proxy = resolveProxyFromEnv({ HTTPS_PROXY: url, PANOS_IGNORE_AMBIENT_PROXY_AUTH: "1" });
+    expect(proxy).toMatchObject({ host: "proxy.example.test", port: 3128 });
+    expect(proxy?.username).toBeUndefined();
+    expect(proxy?.password).toBeUndefined();
+  });
+
+  it("keeps credentials from PANOS_PROXY, and everywhere when unset", () => {
+    expect(resolveProxyFromEnv({ PANOS_PROXY: url, PANOS_IGNORE_AMBIENT_PROXY_AUTH: "1" })?.password).toBe("secret");
+    expect(resolveProxyFromEnv({ HTTPS_PROXY: url })?.password).toBe("secret");
+  });
+});
+
+describe("invalid PANOS_PROXY", () => {
+  it("fails instead of connecting directly, without echoing the value", () => {
+    const env = { PANOS_PROXY: "ftp://user:secret@proxy.example.test" };
+    expect(() => buildDispatcher("https://fw.example.test/", false, env)).toThrow(/PANOS_PROXY is not a valid proxy URL/);
+    expect(() => resolveProxyFromEnv(env)).not.toThrow(/secret/);
   });
 });

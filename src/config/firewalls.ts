@@ -26,6 +26,11 @@ function sanitizeHost(host: string): string {
   return host.replace(/^https?:\/\//, "").replace(/\/+$/, "").trim();
 }
 
+/** firewalls.json entry without the key. verify_ssl is kept only when on, since off is the default. */
+function toFileEntry({ name, host, verify_ssl }: { name: string; host: string; verify_ssl: boolean }) {
+  return { name, host, ...(verify_ssl && { verify_ssl }) };
+}
+
 let entries: Array<{ name: string; host: string; verify_ssl: boolean }> = [];
 const keyMap = new Map<string, string>();
 
@@ -66,7 +71,7 @@ export async function loadFirewallConfig(): Promise<void> {
         for (const e of toMigrate) {
           await setKey(e.name, e.api_key!);
         }
-        const cleaned = { firewalls: fileEntries.map(({ name, host }) => ({ name, host })) };
+        const cleaned = { firewalls: fileEntries.map((e) => toFileEntry(e)) };
         writeFileSync(configPath, JSON.stringify(cleaned, null, 2) + "\n");
         process.stderr.write(
           `[panos-mcp] Migrated ${toMigrate.length} API key(s) to system keychain\n`
@@ -122,7 +127,8 @@ export function resolveFirewall(name?: string): FirewallEntry | null {
   // No config entries — fall back to env vars
   const host = sanitizeHost(process.env.PANOS_HOST ?? "");
   const api_key = (process.env.PANOS_API_KEY ?? "").trim();
-  if (host && api_key) return { name: "env", host, api_key, verify_ssl: false };
+  const verify_ssl = /^(1|true)$/i.test(process.env.PANOS_VERIFY_SSL?.trim() ?? "");
+  if (host && api_key) return { name: "env", host, api_key, verify_ssl };
 
   return null;
 }
@@ -135,13 +141,13 @@ export function getFirewallEntries(): Array<{ name: string; host: string; verify
   return entries;
 }
 
-export async function saveFirewallEntry(entry: FirewallEntry): Promise<void> {
+/** Without verify_ssl, an entry that already exists keeps its setting. */
+export async function saveFirewallEntry(input: Omit<FirewallEntry, "verify_ssl"> & { verify_ssl?: boolean }): Promise<void> {
   await initKeychain();
-  entry = { ...entry, host: sanitizeHost(entry.host) };
   const configPath = getConfigPath();
   mkdirSync(dirname(configPath), { recursive: true, mode: 0o700 });
 
-  let config: { firewalls: Array<{ name: string; host: string; api_key?: string }> };
+  let config: { firewalls: Array<{ name: string; host: string; api_key?: string; verify_ssl?: boolean }> };
   try {
     const raw = readFileSync(configPath, "utf-8");
     config = JSON.parse(raw);
@@ -150,16 +156,23 @@ export async function saveFirewallEntry(entry: FirewallEntry): Promise<void> {
     config = { firewalls: [] };
   }
 
+  const saved = config.firewalls.find((e) => e.name === input.name);
+  const entry: FirewallEntry = {
+    ...input,
+    host: sanitizeHost(input.host),
+    verify_ssl: input.verify_ssl ?? saved?.verify_ssl ?? false,
+  };
+
   if (isKeychainAvailable()) {
     await setKey(entry.name, entry.api_key);
-    const fileEntry = { name: entry.name, host: entry.host };
+    const fileEntry = toFileEntry(entry);
     const idx = config.firewalls.findIndex((e) => e.name === entry.name);
     if (idx >= 0) config.firewalls[idx] = fileEntry;
     else config.firewalls.push(fileEntry);
   } else {
     const idx = config.firewalls.findIndex((e) => e.name === entry.name);
-    if (idx >= 0) config.firewalls[idx] = { name: entry.name, host: entry.host, api_key: entry.api_key };
-    else config.firewalls.push({ name: entry.name, host: entry.host, api_key: entry.api_key });
+    if (idx >= 0) config.firewalls[idx] = { ...toFileEntry(entry), api_key: entry.api_key };
+    else config.firewalls.push({ ...toFileEntry(entry), api_key: entry.api_key });
   }
 
   writeFileSync(configPath, JSON.stringify(config, null, 2) + "\n", { mode: 0o600 });
