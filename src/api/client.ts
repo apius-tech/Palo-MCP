@@ -1,8 +1,8 @@
+import { request } from "http";
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import { XMLParser } from "fast-xml-parser";
-import { fetch } from "undici";
 import { resolveFirewall, isMultiFirewall } from "../config/firewalls.js";
-import { buildDispatcher, describeProxy } from "./proxy.js";
+import { connectTo, describeProxy } from "./proxy.js";
 
 const xmlParser = new XMLParser({
   ignoreAttributes: false,
@@ -59,30 +59,48 @@ function connectError(error: unknown): string {
   return `Error connecting to firewall: ${msg}${causeStr ? ` (${causeStr})` : ""}${proxyStr}`;
 }
 
-async function makeRequest(url: string, apiKey = "", verifySSL = false): Promise<ApiResponse> {
-  const dispatcher = buildDispatcher(url, verifySSL);
+const RESPONSE_TIMEOUT_MS = 300_000;
 
-  const headers: Record<string, string> = {};
-  if (apiKey) headers["X-PAN-KEY"] = apiKey;
+interface HttpResponse {
+  status: number;
+  statusText: string;
+  body: string;
+}
 
-  const response = await fetch(url, {
-    method: "GET",
-    headers,
-    dispatcher,
+/** GET over a TLS connection from connectTo(). Doesn't follow redirects, so the API key only goes to the configured host. */
+async function httpsGet(url: string, headers: Record<string, string>, verifySSL: boolean): Promise<HttpResponse> {
+  const { host, pathname, search } = new URL(url);
+  const socket = await connectTo(url, verifySSL);
+  return new Promise((resolve, reject) => {
+    // http, not https: the socket already does TLS.
+    const req = request({ path: pathname + search, headers: { host, accept: "*/*", ...headers }, createConnection: () => socket });
+    req.setTimeout(RESPONSE_TIMEOUT_MS, () => req.destroy(new Error("Timed out waiting for the response")));
+    req.on("error", reject);
+    req.on("response", (res) => {
+      const chunks: Buffer[] = [];
+      res.on("data", (chunk: Buffer) => chunks.push(chunk));
+      res.on("error", reject);
+      res.on("end", () =>
+        resolve({ status: res.statusCode ?? 0, statusText: res.statusMessage ?? "", body: Buffer.concat(chunks).toString("utf8") })
+      );
+    });
+    req.end();
   });
+}
 
-  if (!response.ok) {
+async function makeRequest(url: string, apiKey = "", verifySSL = false): Promise<ApiResponse> {
+  const response = await httpsGet(url, apiKey ? { "X-PAN-KEY": apiKey } : {}, verifySSL);
+
+  if (response.status < 200 || response.status > 299) {
     return {
       success: false,
       error: `HTTP ${response.status} ${response.statusText}`,
     };
   }
 
-  const xmlText = await response.text();
-
   let parsed: any;
   try {
-    parsed = xmlParser.parse(xmlText);
+    parsed = xmlParser.parse(response.body);
   } catch (err) {
     return {
       success: false,

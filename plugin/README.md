@@ -1,4 +1,4 @@
-# PanOS MCP
+# PanOS MCP by Apius
 
 Inspect and manage Palo Alto Networks PA-Series firewalls and Panorama from a conversation with Claude. The plugin runs the open-source [PanOS MCP server](https://github.com/apius-tech/PaloPANOS-MCP) locally and gives Claude 117 tools across security and NAT policy, address and service objects, routing, User-ID, IPSec and GlobalProtect VPN, logs, WildFire, certificates and decryption, licenses, and Panorama device groups and templates. It also ships a skill that makes Claude stage changes, show you the diff, and commit only after you confirm.
 
@@ -11,6 +11,17 @@ The MCP server is a local process started with `node`, so you need **Node.js 22.
 - **Claude Code**: fully supported. Claude Code prompts for the firewall host and API key when you enable the plugin.
 - **Cowork (sessions on your computer)**: supported, but Cowork doesn't prompt for settings. Configure your firewalls in `~/.config/panos-mcp/firewalls.json` (see below).
 - **Chat on claude.ai, the desktop app, and mobile**: local MCP servers don't run there. Only the skill loads.
+
+## Install
+
+If you don't install it from Anthropic's plugin directory, use this repository's marketplace:
+
+```bash
+claude plugin marketplace add apius-tech/PaloPANOS-MCP
+claude plugin install apius-panos-mcp@apius-panos
+```
+
+Then run `/plugin configure apius-panos-mcp@apius-panos` in Claude Code.
 
 ## Set up
 
