@@ -1,0 +1,16 @@
+{
+  "name": "apius-panos",
+  "owner": { "name": "Apius Technologies SA" },
+  "description": "PanOS MCP: Palo Alto Networks firewalls and Panorama in Claude",
+  "plugins": [
+    {
+      "name": "panos-mcp",
+      "description": "Inspect and manage Palo Alto Networks firewalls and Panorama; changes are staged and committed only after you confirm",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/apius-tech/Palo-MCP.git",
+        "ref": "claude-plugin"
+      }
+    }
+  ]
+}

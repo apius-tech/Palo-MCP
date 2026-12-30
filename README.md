@@ -93,14 +93,16 @@ claude mcp add panos -- npx -y github:apius-tech/Palo-MCP \
 
 ### Claude plugin (Claude Code and Cowork)
 
-The [`claude-plugin`](https://github.com/apius-tech/Palo-MCP/tree/claude-plugin) branch holds a ready-to-install Claude plugin, **`panos-mcp`**. It bundles this server with a skill that makes Claude stage changes and ask before committing. Every release updates it. To try it:
+The **`panos-mcp`** plugin bundles this server with a skill that makes Claude stage changes and ask before committing. Install it from this repository's marketplace:
 
 ```bash
-git clone --branch claude-plugin --depth 1 https://github.com/apius-tech/Palo-MCP.git panos-plugin
-claude --plugin-dir ./panos-plugin
+claude plugin marketplace add apius-tech/Palo-MCP
+claude plugin install panos-mcp@apius-panos
 ```
 
-You can also zip that folder and upload it in claude.ai under **Customize > Plugins > Add > Upload plugin**. Local MCP servers run in Claude Code and in Cowork sessions on your computer, but not in regular chat. The plugin's [README](plugin/README.md) covers configuration. To change the plugin, edit `plugin/`, not the `claude-plugin` branch, which `scripts/publish-plugin.js` regenerates on every release.
+Then start Claude Code, run `/plugin configure panos-mcp@apius-panos`, and enter your firewall host and API key. To get new releases, run `claude plugin marketplace update apius-panos` and `claude plugin update panos-mcp@apius-panos`, or turn on auto-update for the marketplace in `/plugin`.
+
+The plugin itself is on the [`claude-plugin`](https://github.com/apius-tech/Palo-MCP/tree/claude-plugin) branch, which every release updates. You can also download that branch as a zip and upload it in claude.ai under **Customize > Plugins > Add > Upload plugin**. Local MCP servers run in Claude Code and in Cowork sessions on your computer, but not in regular chat. The plugin's [README](plugin/README.md) covers configuration. To change the plugin, edit `plugin/`, not the `claude-plugin` branch, which `scripts/publish-plugin.js` regenerates on every release.
 
 ### Cursor
 
