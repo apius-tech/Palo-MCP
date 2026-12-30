@@ -171,7 +171,9 @@ function getFirewallEntries() {
 }
 
 // dist/api/proxy.js
-import { Agent, ProxyAgent } from "undici";
+import { request as httpRequest } from "http";
+import { request as httpsRequest } from "https";
+import { connect as netConnect, isIP } from "net";
 import { connect as tlsConnect } from "tls";
 import { SocksClient } from "socks";
 var SCHEME_DEFAULT_PORT = {
@@ -256,77 +258,111 @@ function shouldBypassProxy(host, noProxyEnv) {
   }
   return false;
 }
-function buildDispatcher(targetUrl, verifySSL = false, env = process.env) {
-  const proxy = resolveProxyFromEnv(env);
-  if (!proxy)
-    return defaultAgent(verifySSL);
-  let targetHost = "";
+var CONNECT_TIMEOUT_MS = 1e4;
+async function connectTo(targetUrl, verifySSL = false, env = process.env) {
+  const url = new URL(targetUrl);
+  const host = bareHost(url.hostname);
+  const port = Number(url.port) || 443;
+  let proxy = resolveProxyFromEnv(env);
+  if (proxy && !proxy.forced && shouldBypassProxy(host, env.NO_PROXY ?? env.no_proxy))
+    proxy = null;
+  let tunnel;
+  if (!proxy) {
+    tunnel = netConnect({ host, port });
+    await ready(tunnel, "connect");
+  } else if (proxy.scheme === "http" || proxy.scheme === "https") {
+    const verifyProxySSL = !/^(0|false)$/i.test(env.PANOS_PROXY_VERIFY_SSL?.trim() ?? "");
+    tunnel = await httpTunnel(proxy, host, port, verifyProxySSL);
+  } else {
+    tunnel = await socksTunnel(proxy, host, port);
+  }
+  const socket = tlsConnect({
+    socket: tunnel,
+    host,
+    // SNI doesn't allow IP addresses; the certificate is then checked against host.
+    servername: isIP(host) ? void 0 : host,
+    rejectUnauthorized: verifySSL,
+    ALPNProtocols: ["http/1.1"]
+  });
+  tunnel.on("error", (err) => socket.destroy(err));
   try {
-    targetHost = new URL(targetUrl).hostname;
-  } catch {
+    await ready(socket, "secureConnect");
+  } catch (err) {
+    tunnel.destroy();
+    throw err;
   }
-  if (!proxy.forced && targetHost && shouldBypassProxy(targetHost, env.NO_PROXY ?? env.no_proxy)) {
-    return defaultAgent(verifySSL);
-  }
-  switch (proxy.scheme) {
-    case "http":
-    case "https":
-      return buildHttpProxyAgent(proxy, verifySSL, !/^(0|false)$/i.test(env.PANOS_PROXY_VERIFY_SSL?.trim() ?? ""));
-    case "socks5":
-    case "socks5h":
-    case "socks4":
-    case "socks4a":
-      return buildSocksAgent(proxy, verifySSL);
-  }
+  return socket;
 }
-function defaultAgent(verifySSL) {
-  return new Agent({ connect: { rejectUnauthorized: verifySSL } });
+function bareHost(hostname) {
+  return hostname.replace(/^\[(.*)\]$/, "$1");
 }
-function buildHttpProxyAgent(proxy, verifySSL, verifyProxySSL) {
-  const { scheme, host, port, username: username2, password: password2 } = proxy;
-  const auth = username2 ? `${encodeURIComponent(username2)}:${encodeURIComponent(password2 ?? "")}@` : "";
-  const uri = `${scheme}://${auth}${host}:${port}`;
-  return new ProxyAgent({
-    uri,
-    requestTls: { rejectUnauthorized: verifySSL },
-    proxyTls: { rejectUnauthorized: verifyProxySSL }
+function ready(socket, event) {
+  return new Promise((resolve, reject) => {
+    socket.on("error", (err) => reject(readable(err)));
+    socket.once("close", () => reject(new Error("Connection closed before it was established")));
+    socket.setTimeout(CONNECT_TIMEOUT_MS, () => socket.destroy(new Error("Connection timed out")));
+    socket.once(event, () => {
+      socket.setTimeout(0);
+      socket.removeAllListeners("timeout");
+      resolve();
+    });
   });
 }
-function buildSocksAgent(proxy, verifySSL) {
-  const socksType = proxy.scheme.startsWith("socks5") ? 5 : 4;
-  return new Agent({
-    connect: async (opts, callback) => {
-      try {
-        const hostname = opts.hostname ?? opts.host;
-        const port = Number(opts.port) || (opts.protocol === "https:" ? 443 : 80);
-        const { socket } = await SocksClient.createConnection({
-          proxy: {
-            host: proxy.host,
-            port: proxy.port,
-            type: socksType,
-            userId: proxy.username,
-            password: proxy.password
-          },
-          command: "connect",
-          destination: { host: hostname, port }
-        });
-        if (opts.protocol === "https:") {
-          const tlsSock = tlsConnect({
-            socket,
-            servername: opts.servername || hostname,
-            rejectUnauthorized: verifySSL,
-            ALPNProtocols: ["http/1.1"]
-          });
-          tlsSock.once("secureConnect", () => callback(null, tlsSock));
-          tlsSock.once("error", (err) => callback(err, null));
-        } else {
-          callback(null, socket);
-        }
-      } catch (err) {
-        callback(err, null);
+function readable(err) {
+  return err instanceof AggregateError && !err.message ? new Error(err.errors.map((e) => e instanceof Error ? e.message : String(e)).join("; ")) : err;
+}
+function httpTunnel(proxy, host, port, verifyProxySSL) {
+  const authority = `${isIP(host) === 6 ? `[${host}]` : host}:${port}`;
+  const headers = { host: authority };
+  if (proxy.username) {
+    const login = Buffer.from(`${proxy.username}:${proxy.password ?? ""}`).toString("base64");
+    headers["proxy-authorization"] = `Basic ${login}`;
+  }
+  const proxyHost = bareHost(proxy.host);
+  const options = { method: "CONNECT", host: proxyHost, port: proxy.port, path: authority, headers, agent: false };
+  return new Promise((resolve, reject) => {
+    const req = proxy.scheme === "https" ? httpsRequest({
+      ...options,
+      // Without this, Node checks the proxy's certificate against the Host
+      // header, which names the firewall. Empty for an IP: then host is used.
+      servername: isIP(proxyHost) ? "" : proxyHost,
+      rejectUnauthorized: verifyProxySSL
+    }) : httpRequest(options);
+    req.setTimeout(CONNECT_TIMEOUT_MS, () => req.destroy(new Error("Proxy connection timed out")));
+    req.on("error", (err) => reject(readable(err)));
+    const refuse = (status, text) => {
+      req.destroy();
+      reject(new Error(`Proxy refused the connection: HTTP ${status} ${text ?? ""}`.trim()));
+    };
+    req.once("response", (res) => refuse(res.statusCode, res.statusMessage));
+    req.once("connect", (res, socket, head) => {
+      if (res.statusCode !== 200) {
+        socket.destroy();
+        return refuse(res.statusCode, res.statusMessage);
       }
-    }
+      socket.setTimeout(0);
+      socket.removeAllListeners("timeout");
+      if (head.length)
+        socket.unshift(head);
+      resolve(socket);
+    });
+    req.end();
   });
+}
+async function socksTunnel(proxy, host, port) {
+  const { socket } = await SocksClient.createConnection({
+    proxy: {
+      host: bareHost(proxy.host),
+      port: proxy.port,
+      type: proxy.scheme.startsWith("socks5") ? 5 : 4,
+      userId: proxy.username,
+      password: proxy.password
+    },
+    command: "connect",
+    destination: { host, port },
+    timeout: CONNECT_TIMEOUT_MS
+  });
+  return socket;
 }
 function describeProxy(env = process.env) {
   const proxy = resolveProxyFromEnv(env);
@@ -377,8 +413,8 @@ function registerFirewallTools(server) {
 import { z as z4 } from "zod";
 
 // dist/api/client.js
+import { request } from "http";
 import { XMLParser } from "fast-xml-parser";
-import { fetch } from "undici";
 var xmlParser = new XMLParser({
   ignoreAttributes: false,
   attributeNamePrefix: "@_"
@@ -416,26 +452,34 @@ function connectError(error) {
   const proxyStr = proxy ? ` [via ${proxy}]` : "";
   return `Error connecting to firewall: ${msg}${causeStr ? ` (${causeStr})` : ""}${proxyStr}`;
 }
-async function makeRequest(url, apiKey = "", verifySSL = false) {
-  const dispatcher = buildDispatcher(url, verifySSL);
-  const headers = {};
-  if (apiKey)
-    headers["X-PAN-KEY"] = apiKey;
-  const response = await fetch(url, {
-    method: "GET",
-    headers,
-    dispatcher
+var RESPONSE_TIMEOUT_MS = 3e5;
+async function httpsGet(url, headers, verifySSL) {
+  const { host, pathname, search } = new URL(url);
+  const socket = await connectTo(url, verifySSL);
+  return new Promise((resolve, reject) => {
+    const req = request({ path: pathname + search, headers: { host, accept: "*/*", ...headers }, createConnection: () => socket });
+    req.setTimeout(RESPONSE_TIMEOUT_MS, () => req.destroy(new Error("Timed out waiting for the response")));
+    req.on("error", reject);
+    req.on("response", (res) => {
+      const chunks = [];
+      res.on("data", (chunk) => chunks.push(chunk));
+      res.on("error", reject);
+      res.on("end", () => resolve({ status: res.statusCode ?? 0, statusText: res.statusMessage ?? "", body: Buffer.concat(chunks).toString("utf8") }));
+    });
+    req.end();
   });
-  if (!response.ok) {
+}
+async function makeRequest(url, apiKey = "", verifySSL = false) {
+  const response = await httpsGet(url, apiKey ? { "X-PAN-KEY": apiKey } : {}, verifySSL);
+  if (response.status < 200 || response.status > 299) {
     return {
       success: false,
       error: `HTTP ${response.status} ${response.statusText}`
     };
   }
-  const xmlText = await response.text();
   let parsed;
   try {
-    parsed = xmlParser.parse(xmlText);
+    parsed = xmlParser.parse(response.body);
   } catch (err) {
     return {
       success: false,
@@ -2964,7 +3008,7 @@ function registerUtilityTools(server) {
 }
 
 // dist/index.js
-var VERSION = "1.3.43";
+var VERSION = "1.3.44";
 var INSTRUCTIONS = `Manages Palo Alto Networks firewalls and Panorama through the PAN-OS XML API.
 
 - Call list_firewalls first when the target is unclear. If it reports firewall_param_required, pass "firewall" to every tool.

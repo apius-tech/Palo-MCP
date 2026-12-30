@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "panos": {
+    "apius-panos": {
       "command": "node",
       "args": [
         "${CLAUDE_PLUGIN_ROOT}/server/index.mjs"
