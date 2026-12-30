@@ -45,7 +45,7 @@ const socksProxy = () =>
   createNet((client) => {
     client.once("data", () => {
       client.write(Buffer.from([5, 0]));
-      client.once("data", (req) => {
+      client.once("data", (req: Buffer) => {
         const length = req[4];
         seen.push({ proxy: "socks", target: `${req.subarray(5, 5 + length)}:${req.readUInt16BE(5 + length)}` });
         const upstream = netConnect(port.fw, "127.0.0.1", () => {
