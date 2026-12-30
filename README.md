@@ -1,9 +1,9 @@
 # PanOS MCP Server
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![GitHub stars](https://img.shields.io/github/stars/apius-tech/Palo-MCP)](https://github.com/apius-tech/Palo-MCP/stargazers)
-[![Tests](https://img.shields.io/badge/tests-109%20passing-brightgreen)](https://github.com/apius-tech/Palo-MCP/actions)
-[![GitHub release](https://img.shields.io/github/v/release/apius-tech/Palo-MCP)](https://github.com/apius-tech/Palo-MCP/releases/latest)
+[![GitHub stars](https://img.shields.io/github/stars/apius-tech/PaloPANOS-MCP)](https://github.com/apius-tech/PaloPANOS-MCP/stargazers)
+[![Tests](https://img.shields.io/badge/tests-109%20passing-brightgreen)](https://github.com/apius-tech/PaloPANOS-MCP/actions)
+[![GitHub release](https://img.shields.io/github/v/release/apius-tech/PaloPANOS-MCP)](https://github.com/apius-tech/PaloPANOS-MCP/releases/latest)
 
 **Control your Palo Alto Networks firewall with AI.** PanOS MCP is an [MCP (Model Context Protocol)](https://modelcontextprotocol.io) server that connects AI assistants — Claude, Cursor, and others — directly to PAN-OS firewalls and Panorama via the PAN-OS XML API. Ask questions, inspect policies, and make configuration changes in plain English instead of navigating the GUI or writing API scripts.
 
@@ -56,7 +56,7 @@ This sends credentials in the request URL and skips TLS certificate verification
 
 ### Claude Desktop — Desktop Extension (single firewall)
 
-1. Download the latest `panos-mcp.mcpb` from [Releases](https://github.com/apius-tech/Palo-MCP/releases)
+1. Download the latest `panos-mcp.mcpb` from [Releases](https://github.com/apius-tech/PaloPANOS-MCP/releases)
 2. Double-click the file — Claude Desktop opens an install dialog
 3. Enter your **Firewall Host** and **API Key** when prompted
 
@@ -71,7 +71,7 @@ Add to your `claude_desktop_config.json`:
   "mcpServers": {
     "panos": {
       "command": "npx",
-      "args": ["-y", "github:apius-tech/Palo-MCP"],
+      "args": ["-y", "github:apius-tech/PaloPANOS-MCP"],
       "env": {
         "PANOS_HOST": "your-firewall-or-panorama",
         "PANOS_API_KEY": "your-api-key"
@@ -86,7 +86,7 @@ Config file location: **macOS** `~/Library/Application Support/Claude/claude_des
 ### Claude Code (CLI)
 
 ```bash
-claude mcp add panos -- npx -y github:apius-tech/Palo-MCP \
+claude mcp add panos -- npx -y github:apius-tech/PaloPANOS-MCP \
   --env PANOS_HOST=your-firewall-or-panorama \
   --env PANOS_API_KEY=your-api-key
 ```
@@ -96,13 +96,13 @@ claude mcp add panos -- npx -y github:apius-tech/Palo-MCP \
 The **`panos-mcp`** plugin bundles this server with a skill that makes Claude stage changes and ask before committing. Install it from this repository's marketplace:
 
 ```bash
-claude plugin marketplace add apius-tech/Palo-MCP
+claude plugin marketplace add apius-tech/PaloPANOS-MCP
 claude plugin install panos-mcp@apius-panos
 ```
 
 Then start Claude Code, run `/plugin configure panos-mcp@apius-panos`, and enter your firewall host and API key. To get new releases, run `claude plugin marketplace update apius-panos` and `claude plugin update panos-mcp@apius-panos`, or turn on auto-update for the marketplace in `/plugin`.
 
-The plugin itself is on the [`claude-plugin`](https://github.com/apius-tech/Palo-MCP/tree/claude-plugin) branch, which every release updates. You can also download that branch as a zip and upload it in claude.ai under **Customize > Plugins > Add > Upload plugin**. Local MCP servers run in Claude Code and in Cowork sessions on your computer, but not in regular chat. The plugin's [README](plugin/README.md) covers configuration. To change the plugin, edit `plugin/`, not the `claude-plugin` branch, which `scripts/publish-plugin.js` regenerates on every release.
+The plugin itself is on the [`claude-plugin`](https://github.com/apius-tech/PaloPANOS-MCP/tree/claude-plugin) branch, which every release updates. You can also download that branch as a zip and upload it in claude.ai under **Customize > Plugins > Add > Upload plugin**. Local MCP servers run in Claude Code and in Cowork sessions on your computer, but not in regular chat. The plugin's [README](plugin/README.md) covers configuration. To change the plugin, edit `plugin/`, not the `claude-plugin` branch, which `scripts/publish-plugin.js` regenerates on every release.
 
 ### Cursor
 
@@ -113,7 +113,7 @@ Open Cursor Settings (Ctrl+Shift+J) → MCP → Add new MCP server, or add to `~
   "mcpServers": {
     "panos": {
       "command": "npx",
-      "args": ["-y", "github:apius-tech/Palo-MCP"],
+      "args": ["-y", "github:apius-tech/PaloPANOS-MCP"],
       "env": {
         "PANOS_HOST": "your-firewall-or-panorama",
         "PANOS_API_KEY": "your-api-key"
@@ -229,8 +229,8 @@ The firewall's certificate is not checked by default, because most firewalls use
 ## Development
 
 ```bash
-git clone https://github.com/apius-tech/Palo-MCP.git
-cd Palo-MCP
+git clone https://github.com/apius-tech/PaloPANOS-MCP.git
+cd PaloPANOS-MCP
 npm install
 cp .env.example .env   # fill in PANOS_HOST and PANOS_API_KEY
 ```
@@ -265,7 +265,7 @@ Uses `set_config` to create the address object in the candidate configuration, t
 - **No telemetry or analytics** — This extension contains no tracking, telemetry, or analytics of any kind.
 - **Data retention** — No data is retained by the extension or its authors. Firewall responses exist only transiently in memory to serve the active request and are not persisted, logged, or shared. The only data stored at rest is your API key, kept locally in your OS keychain or environment variables under your control.
 - **Third-party sharing** — None. No data is shared with the authors, Anthropic, or any third party beyond the direct connection to your own firewall.
-- **Contact** — For privacy questions or data requests, [open a GitHub issue](https://github.com/apius-tech/Palo-MCP/issues). Maintained by Apius Technologies SA.
+- **Contact** — For privacy questions or data requests, [open a GitHub issue](https://github.com/apius-tech/PaloPANOS-MCP/issues). Maintained by Apius Technologies SA.
 
 ## Disclaimer
 

@@ -6,11 +6,11 @@
     "name": "Apius Technologies SA",
     "url": "https://github.com/apius-tech"
   },
-  "homepage": "https://github.com/apius-tech/Palo-MCP",
-  "repository": "https://github.com/apius-tech/Palo-MCP",
-  "documentationUrl": "https://github.com/apius-tech/Palo-MCP/blob/main/plugin/README.md",
-  "privacyPolicyUrl": "https://github.com/apius-tech/Palo-MCP#privacy",
-  "supportUrl": "https://github.com/apius-tech/Palo-MCP/issues",
+  "homepage": "https://github.com/apius-tech/PaloPANOS-MCP",
+  "repository": "https://github.com/apius-tech/PaloPANOS-MCP",
+  "documentationUrl": "https://github.com/apius-tech/PaloPANOS-MCP/blob/main/plugin/README.md",
+  "privacyPolicyUrl": "https://github.com/apius-tech/PaloPANOS-MCP#privacy",
+  "supportUrl": "https://github.com/apius-tech/PaloPANOS-MCP/issues",
   "license": "MIT",
   "keywords": [
     "palo-alto",
