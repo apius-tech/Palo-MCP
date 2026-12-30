@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  buildDispatcher,
+  connectTo,
   parseProxyUrl,
   resolveProxyFromEnv,
   shouldBypassProxy,
@@ -159,9 +159,9 @@ describe("PANOS_IGNORE_AMBIENT_PROXY_AUTH", () => {
 });
 
 describe("invalid PANOS_PROXY", () => {
-  it("fails instead of connecting directly, without echoing the value", () => {
+  it("fails instead of connecting directly, without echoing the value", async () => {
     const env = { PANOS_PROXY: "ftp://user:secret@proxy.example.test" };
-    expect(() => buildDispatcher("https://fw.example.test/", false, env)).toThrow(/PANOS_PROXY is not a valid proxy URL/);
+    await expect(connectTo("https://fw.example.test/", false, env)).rejects.toThrow(/PANOS_PROXY is not a valid proxy URL/);
     expect(() => resolveProxyFromEnv(env)).not.toThrow(/secret/);
   });
 });

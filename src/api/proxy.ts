@@ -1,5 +1,7 @@
-import { Agent, ProxyAgent, type Dispatcher } from "undici";
-import { connect as tlsConnect } from "tls";
+import { request as httpRequest } from "http";
+import { request as httpsRequest } from "https";
+import { connect as netConnect, isIP, type Socket } from "net";
+import { connect as tlsConnect, type TLSSocket } from "tls";
 import { SocksClient } from "socks";
 
 /**
@@ -12,7 +14,7 @@ import { SocksClient } from "socks";
  *   4. ALL_PROXY   / all_proxy
  *
  * Supported URL schemes:
- *   - http://[user:pass@]host:port   — HTTP CONNECT proxy (undici ProxyAgent)
+ *   - http://[user:pass@]host:port   — HTTP CONNECT proxy
  *   - https://[user:pass@]host:port  — HTTPS CONNECT proxy (TLS to proxy)
  *   - socks5://[user:pass@]host:port — SOCKS5, client-side DNS
  *   - socks5h://[user:pass@]host:port — SOCKS5, proxy-side DNS (recommended)
@@ -134,87 +136,133 @@ export function shouldBypassProxy(host: string, noProxyEnv: string | undefined):
   return false;
 }
 
+const CONNECT_TIMEOUT_MS = 10_000;
+
 /**
- * Build an undici Dispatcher for a given target URL.
- * verifySSL controls TLS certificate validation for the target firewall.
+ * Open a TLS connection to the host of an https:// URL, through the configured
+ * proxy if there is one. verifySSL controls certificate validation for the
+ * target firewall.
  */
-export function buildDispatcher(targetUrl: string, verifySSL = false, env: NodeJS.ProcessEnv = process.env): Dispatcher {
-  const proxy = resolveProxyFromEnv(env);
-  if (!proxy) return defaultAgent(verifySSL);
+export async function connectTo(targetUrl: string, verifySSL = false, env: NodeJS.ProcessEnv = process.env): Promise<TLSSocket> {
+  const url = new URL(targetUrl);
+  const host = bareHost(url.hostname);
+  const port = Number(url.port) || 443;
 
-  let targetHost = "";
+  let proxy = resolveProxyFromEnv(env);
+  if (proxy && !proxy.forced && shouldBypassProxy(host, env.NO_PROXY ?? env.no_proxy)) proxy = null;
+
+  let tunnel: Socket;
+  if (!proxy) {
+    tunnel = netConnect({ host, port });
+    await ready(tunnel, "connect");
+  } else if (proxy.scheme === "http" || proxy.scheme === "https") {
+    const verifyProxySSL = !/^(0|false)$/i.test(env.PANOS_PROXY_VERIFY_SSL?.trim() ?? "");
+    tunnel = await httpTunnel(proxy, host, port, verifyProxySSL);
+  } else {
+    tunnel = await socksTunnel(proxy, host, port);
+  }
+
+  const socket = tlsConnect({
+    socket: tunnel,
+    host,
+    // SNI doesn't allow IP addresses; the certificate is then checked against host.
+    servername: isIP(host) ? undefined : host,
+    rejectUnauthorized: verifySSL,
+    ALPNProtocols: ["http/1.1"],
+  });
+  tunnel.on("error", (err) => socket.destroy(err));
   try {
-    targetHost = new URL(targetUrl).hostname;
-  } catch {
-    // fall through — if the URL is invalid undici will reject it anyway
+    await ready(socket, "secureConnect");
+  } catch (err) {
+    tunnel.destroy();
+    throw err;
   }
-  if (!proxy.forced && targetHost && shouldBypassProxy(targetHost, env.NO_PROXY ?? env.no_proxy)) {
-    return defaultAgent(verifySSL);
-  }
-
-  switch (proxy.scheme) {
-    case "http":
-    case "https":
-      return buildHttpProxyAgent(proxy, verifySSL, !/^(0|false)$/i.test(env.PANOS_PROXY_VERIFY_SSL?.trim() ?? ""));
-    case "socks5":
-    case "socks5h":
-    case "socks4":
-    case "socks4a":
-      return buildSocksAgent(proxy, verifySSL);
-  }
+  return socket;
 }
 
-function defaultAgent(verifySSL: boolean): Agent {
-  return new Agent({ connect: { rejectUnauthorized: verifySSL } });
+/** URL.hostname keeps the brackets of an IPv6 address; sockets don't take them. */
+function bareHost(hostname: string): string {
+  return hostname.replace(/^\[(.*)\]$/, "$1");
 }
 
-function buildHttpProxyAgent(proxy: ParsedProxy, verifySSL: boolean, verifyProxySSL: boolean): ProxyAgent {
-  const { scheme, host, port, username, password } = proxy;
-  const auth = username ? `${encodeURIComponent(username)}:${encodeURIComponent(password ?? "")}@` : "";
-  const uri = `${scheme}://${auth}${host}:${port}`;
-  return new ProxyAgent({
-    uri,
-    requestTls: { rejectUnauthorized: verifySSL },
-    proxyTls: { rejectUnauthorized: verifyProxySSL },
+/** Resolve when the socket is connected; destroy it and reject on error or timeout. */
+function ready(socket: Socket, event: "connect" | "secureConnect"): Promise<void> {
+  return new Promise((resolve, reject) => {
+    // Stays attached, so a late error can't crash the server.
+    socket.on("error", (err) => reject(readable(err)));
+    socket.once("close", () => reject(new Error("Connection closed before it was established")));
+    socket.setTimeout(CONNECT_TIMEOUT_MS, () => socket.destroy(new Error("Connection timed out")));
+    socket.once(event, () => {
+      socket.setTimeout(0);
+      socket.removeAllListeners("timeout");
+      resolve();
+    });
   });
 }
 
-function buildSocksAgent(proxy: ParsedProxy, verifySSL: boolean): Agent {
-  const socksType: 4 | 5 = proxy.scheme.startsWith("socks5") ? 5 : 4;
-  return new Agent({
-    connect: async (opts: any, callback: (err: Error | null, socket: any) => void) => {
-      try {
-        const hostname: string = opts.hostname ?? opts.host;
-        const port: number = Number(opts.port) || (opts.protocol === "https:" ? 443 : 80);
-        const { socket } = await SocksClient.createConnection({
-          proxy: {
-            host: proxy.host,
-            port: proxy.port,
-            type: socksType,
-            userId: proxy.username,
-            password: proxy.password,
-          },
-          command: "connect",
-          destination: { host: hostname, port },
-        });
+/** A host with several addresses fails with an AggregateError that has no message of its own. */
+function readable(err: Error): Error {
+  return err instanceof AggregateError && !err.message
+    ? new Error(err.errors.map((e) => (e instanceof Error ? e.message : String(e))).join("; "))
+    : err;
+}
 
-        if (opts.protocol === "https:") {
-          const tlsSock = tlsConnect({
-            socket,
-            servername: opts.servername || hostname,
-            rejectUnauthorized: verifySSL,
-            ALPNProtocols: ["http/1.1"],
-          });
-          tlsSock.once("secureConnect", () => callback(null, tlsSock));
-          tlsSock.once("error", (err) => callback(err, null as any));
-        } else {
-          callback(null, socket);
-        }
-      } catch (err) {
-        callback(err as Error, null as any);
+function httpTunnel(proxy: ParsedProxy, host: string, port: number, verifyProxySSL: boolean): Promise<Socket> {
+  const authority = `${isIP(host) === 6 ? `[${host}]` : host}:${port}`;
+  const headers: Record<string, string> = { host: authority };
+  if (proxy.username) {
+    const login = Buffer.from(`${proxy.username}:${proxy.password ?? ""}`).toString("base64");
+    headers["proxy-authorization"] = `Basic ${login}`;
+  }
+  const proxyHost = bareHost(proxy.host);
+  const options = { method: "CONNECT", host: proxyHost, port: proxy.port, path: authority, headers, agent: false as const };
+
+  return new Promise((resolve, reject) => {
+    const req = proxy.scheme === "https"
+      ? httpsRequest({
+          ...options,
+          // Without this, Node checks the proxy's certificate against the Host
+          // header, which names the firewall. Empty for an IP: then host is used.
+          servername: isIP(proxyHost) ? "" : proxyHost,
+          rejectUnauthorized: verifyProxySSL,
+        })
+      : httpRequest(options);
+    req.setTimeout(CONNECT_TIMEOUT_MS, () => req.destroy(new Error("Proxy connection timed out")));
+    req.on("error", (err) => reject(readable(err)));
+    // Some proxies answer a refused CONNECT as an ordinary response.
+    const refuse = (status?: number, text?: string) => {
+      req.destroy();
+      reject(new Error(`Proxy refused the connection: HTTP ${status} ${text ?? ""}`.trim()));
+    };
+    req.once("response", (res) => refuse(res.statusCode, res.statusMessage));
+    req.once("connect", (res, socket, head) => {
+      if (res.statusCode !== 200) {
+        socket.destroy();
+        return refuse(res.statusCode, res.statusMessage);
       }
-    },
+      socket.setTimeout(0);
+      socket.removeAllListeners("timeout");
+      if (head.length) socket.unshift(head);
+      resolve(socket as Socket);
+    });
+    req.end();
   });
+}
+
+async function socksTunnel(proxy: ParsedProxy, host: string, port: number): Promise<Socket> {
+  const { socket } = await SocksClient.createConnection({
+    proxy: {
+      host: bareHost(proxy.host),
+      port: proxy.port,
+      type: proxy.scheme.startsWith("socks5") ? 5 : 4,
+      userId: proxy.username,
+      password: proxy.password,
+    },
+    command: "connect",
+    destination: { host, port },
+    timeout: CONNECT_TIMEOUT_MS,
+  });
+  return socket;
 }
 
 /**

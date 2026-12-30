@@ -93,14 +93,14 @@ claude mcp add panos -- npx -y github:apius-tech/PaloPANOS-MCP \
 
 ### Claude plugin (Claude Code and Cowork)
 
-The **`panos-mcp`** plugin bundles this server with a skill that makes Claude stage changes and ask before committing. Install it from this repository's marketplace:
+The **`apius-panos-mcp`** plugin bundles this server with a skill that makes Claude stage changes and ask before committing. Install it from this repository's marketplace:
 
 ```bash
 claude plugin marketplace add apius-tech/PaloPANOS-MCP
-claude plugin install panos-mcp@apius-panos
+claude plugin install apius-panos-mcp@apius-panos
 ```
 
-Then start Claude Code, run `/plugin configure panos-mcp@apius-panos`, and enter your firewall host and API key. To get new releases, run `claude plugin marketplace update apius-panos` and `claude plugin update panos-mcp@apius-panos`, or turn on auto-update for the marketplace in `/plugin`.
+Then start Claude Code, run `/plugin configure apius-panos-mcp@apius-panos`, and enter your firewall host and API key. To get new releases, run `claude plugin marketplace update apius-panos` and `claude plugin update apius-panos-mcp@apius-panos`, or turn on auto-update for the marketplace in `/plugin`.
 
 The plugin itself is on the [`claude-plugin`](https://github.com/apius-tech/PaloPANOS-MCP/tree/claude-plugin) branch, which every release updates. You can also download that branch as a zip and upload it in claude.ai under **Customize > Plugins > Add > Upload plugin**. Local MCP servers run in Claude Code and in Cowork sessions on your computer, but not in regular chat. The plugin's [README](plugin/README.md) covers configuration. To change the plugin, edit `plugin/`, not the `claude-plugin` branch, which `scripts/publish-plugin.js` regenerates on every release.
 

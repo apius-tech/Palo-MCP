@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MockAgent } from "undici";
+import { createServer, type Server } from "http";
+import { connect, type AddressInfo } from "net";
+import type { TLSSocket } from "tls";
 
 vi.mock("../../src/config/firewalls.js", () => ({
   resolveFirewall: vi.fn(),
@@ -7,12 +9,12 @@ vi.mock("../../src/config/firewalls.js", () => ({
 }));
 
 vi.mock("../../src/api/proxy.js", () => ({
-  buildDispatcher: vi.fn(),
+  connectTo: vi.fn(),
   describeProxy: vi.fn(),
 }));
 
 import { resolveFirewall, isMultiFirewall } from "../../src/config/firewalls.js";
-import { buildDispatcher, describeProxy } from "../../src/api/proxy.js";
+import { connectTo, describeProxy } from "../../src/api/proxy.js";
 import {
   commitAll,
   commitConfig,
@@ -48,24 +50,53 @@ function successXml(result: string) {
   return `<response status="success"><result>${result}</result></response>`;
 }
 
-let agent: MockAgent;
-
-// Match the full query and API-key header, and reject every unmatched request.
-// Only config/proxy selection is stubbed; Undici fetch and XML parsing stay real.
-function intercept(query: Record<string, string>, apiKey: string | null = target.apiKey) {
-  return agent.get(origin).intercept({
-    path: "/api/",
-    method: "GET",
-    query,
-    headers: (headers) => headers["x-pan-key"] === (apiKey ?? undefined),
-  });
+type Reply = { status: number; body: string } | { error: Error };
+interface Expected {
+  query: Record<string, string>;
+  apiKey: string | null;
+  reply?: Reply;
 }
 
-beforeEach(() => {
+let server: Server;
+let expected: Expected[];
+let unexpected: string[];
+
+// Queue one expected request. Config, proxy and TLS are stubbed: connectTo()
+// returns a plain socket to a local server. HTTP and XML parsing stay real.
+function intercept(query: Record<string, string>, apiKey: string | null = target.apiKey) {
+  const entry: Expected = { query, apiKey };
+  expected.push(entry);
+  return {
+    reply: (status: number, body: string) => void (entry.reply = { status, body }),
+    replyWithError: (error: Error) => void (entry.reply = { error }),
+  };
+}
+
+beforeEach(async () => {
   vi.resetAllMocks();
-  agent = new MockAgent();
-  agent.disableNetConnect();
-  vi.mocked(buildDispatcher).mockReturnValue(agent);
+  expected = [];
+  unexpected = [];
+  server = createServer((req, res) => {
+    const url = new URL(req.url!, origin);
+    const next = expected.shift();
+    const actual = { method: req.method, host: req.headers.host, path: url.pathname, key: req.headers["x-pan-key"] ?? null, query: Object.fromEntries(url.searchParams) };
+    const wanted = next && { method: "GET", host: target.host, path: "/api/", key: next.apiKey, query: next.query };
+    if (!next?.reply || "error" in next.reply || JSON.stringify(actual) !== JSON.stringify(wanted)) {
+      unexpected.push(JSON.stringify(actual));
+      res.writeHead(500).end();
+      return;
+    }
+    res.writeHead(next.reply.status).end(next.reply.body);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  vi.mocked(connectTo).mockImplementation(async () => {
+    const reply = expected[0]?.reply;
+    if (reply && "error" in reply) {
+      expected.shift();
+      throw reply.error;
+    }
+    return connect((server.address() as AddressInfo).port, "127.0.0.1") as unknown as TLSSocket;
+  });
   vi.mocked(describeProxy).mockReturnValue(null);
   vi.mocked(isMultiFirewall).mockReturnValue(false);
   vi.mocked(resolveFirewall).mockReturnValue(null);
@@ -73,11 +104,9 @@ beforeEach(() => {
 
 afterEach(async () => {
   vi.useRealTimers();
-  try {
-    agent.assertNoPendingInterceptors();
-  } finally {
-    await agent.close();
-  }
+  await new Promise((resolve) => server.close(resolve));
+  expect(unexpected).toEqual([]);
+  expect(expected).toEqual([]);
 });
 
 describe("resolveTarget", () => {
@@ -180,8 +209,8 @@ describe("API requests", () => {
 
     expect(await call(target)).toEqual({ success: true, data: { message: "accepted" } });
     expect(resolveFirewall).not.toHaveBeenCalled();
-    expect(buildDispatcher).toHaveBeenCalledOnce();
-    const [url, verifySSL] = vi.mocked(buildDispatcher).mock.calls[0];
+    expect(connectTo).toHaveBeenCalledOnce();
+    const [url, verifySSL] = vi.mocked(connectTo).mock.calls[0];
     expect(new URL(url).origin).toBe(origin);
     expect(Object.fromEntries(new URL(url).searchParams)).toEqual(query);
     expect(verifySSL).toBe(true);
@@ -198,12 +227,12 @@ describe("API requests", () => {
 
     expect(await call()).toEqual({ success: true, data: "OK" });
     expect(resolveFirewall).toHaveBeenCalledWith(undefined);
-    expect(buildDispatcher).toHaveBeenCalledWith(expect.any(String), false);
+    expect(connectTo).toHaveBeenCalledWith(expect.any(String), false);
   });
 
   it.each(requests)("$name stops before dispatch when no target is configured", async ({ call }) => {
     expect(await call()).toEqual(noTargetError);
-    expect(buildDispatcher).not.toHaveBeenCalled();
+    expect(connectTo).not.toHaveBeenCalled();
   });
 
   it("generates an API key with encoded credentials and no existing API-key header", async () => {
@@ -214,7 +243,7 @@ describe("API requests", () => {
       success: true,
       data: { key: "generated-key" },
     });
-    expect(buildDispatcher).toHaveBeenCalledWith(expect.any(String), false);
+    expect(connectTo).toHaveBeenCalledWith(expect.any(String), false);
   });
 });
 
@@ -242,6 +271,12 @@ describe("API responses", () => {
     expect(await executeOpCommand(cmd, target)).toEqual({ success: false, error: "HTTP 403 Forbidden" });
   });
 
+  it("doesn't follow redirects, so the API key stays with the configured host", async () => {
+    intercept(query).reply(302, "");
+
+    expect(await executeOpCommand(cmd, target)).toEqual({ success: false, error: "HTTP 302 Found" });
+  });
+
   it("reports PAN-OS errors returned with HTTP 200", async () => {
     intercept(query).reply(200, apiErrorXml);
 
@@ -263,7 +298,7 @@ describe("API responses", () => {
 
     expect(await executeOpCommand(cmd, target)).toEqual({
       success: false,
-      error: "Error connecting to firewall: fetch failed (connection refused) [via http://user:***@proxy.example.test:3128 (from HTTPS_PROXY)]",
+      error: "Error connecting to firewall: connection refused [via http://user:***@proxy.example.test:3128 (from HTTPS_PROXY)]",
     });
   });
 });
@@ -274,13 +309,18 @@ describe("log queries", () => {
   const poll = { type: "log", action: "get", "job-id": "42" };
 
   beforeEach(() => {
-    // Leave Undici's microtasks alone and advance the client's polling clock.
+    // Only the client's polling clock is faked; the local server runs in real time.
     vi.useFakeTimers({ toFake: ["setTimeout", "Date"] });
   });
 
   async function finishPolling(pending: ReturnType<typeof executeLogQuery>) {
-    await vi.runAllTimersAsync();
-    return pending;
+    let done = false;
+    const settled = pending.finally(() => (done = true));
+    while (!done) {
+      await vi.runAllTimersAsync();
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    return settled;
   }
 
   it("polls pending jobs until FIN and returns their logs", async () => {
@@ -290,18 +330,18 @@ describe("log queries", () => {
     intercept(poll).reply(200, successXml('<job><status>FIN</status></job><log><logs count="1" progress="100"><entry><action>allow</action></entry></logs></log>'));
 
     const pending = executeLogQuery("traffic", 20, query, target);
-    await vi.advanceTimersByTimeAsync(0);
-    expect(buildDispatcher).toHaveBeenCalledOnce();
+    while (!vi.getTimerCount()) await new Promise((resolve) => setImmediate(resolve));
+    expect(connectTo).toHaveBeenCalledOnce();
     await vi.advanceTimersByTimeAsync(999);
-    expect(buildDispatcher).toHaveBeenCalledOnce();
+    expect(connectTo).toHaveBeenCalledOnce();
     await vi.advanceTimersByTimeAsync(1);
-    expect(buildDispatcher).toHaveBeenCalledTimes(2);
+    expect(connectTo).toHaveBeenCalledTimes(2);
 
     expect(await finishPolling(pending)).toEqual({
       success: true,
       data: { "@_count": "1", "@_progress": "100", entry: { action: "allow" } },
     });
-    expect(buildDispatcher).toHaveBeenCalledTimes(4);
+    expect(connectTo).toHaveBeenCalledTimes(4);
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -313,7 +353,7 @@ describe("log queries", () => {
       success: true,
       data: { "@_count": "0", "@_progress": "100" },
     });
-    expect(buildDispatcher).toHaveBeenCalledTimes(2);
+    expect(connectTo).toHaveBeenCalledTimes(2);
   });
 
   it("does not poll when submission returns no job ID", async () => {
@@ -323,7 +363,7 @@ describe("log queries", () => {
       success: false,
       error: "No job ID returned from log query",
     });
-    expect(buildDispatcher).toHaveBeenCalledOnce();
+    expect(connectTo).toHaveBeenCalledOnce();
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -331,7 +371,7 @@ describe("log queries", () => {
     intercept(submit).reply(200, apiErrorXml);
 
     expect(await executeLogQuery("traffic", 20, query, target)).toEqual(apiError);
-    expect(buildDispatcher).toHaveBeenCalledOnce();
+    expect(connectTo).toHaveBeenCalledOnce();
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -340,7 +380,7 @@ describe("log queries", () => {
 
     expect(await executeLogQuery("traffic", 20, query, target)).toEqual({
       success: false,
-      error: "Error submitting log query: fetch failed",
+      error: "Error submitting log query: connection refused",
     });
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -350,7 +390,7 @@ describe("log queries", () => {
     intercept(poll).reply(200, apiErrorXml);
 
     expect(await finishPolling(executeLogQuery("traffic", 20, query, target))).toEqual(apiError);
-    expect(buildDispatcher).toHaveBeenCalledTimes(2);
+    expect(connectTo).toHaveBeenCalledTimes(2);
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -360,21 +400,21 @@ describe("log queries", () => {
 
     expect(await finishPolling(executeLogQuery("traffic", 20, query, target))).toEqual({
       success: false,
-      error: "Error polling log results: fetch failed",
+      error: "Error polling log results: connection refused",
     });
     expect(vi.getTimerCount()).toBe(0);
   });
 
   it("times out after 30 pending polls without leaving a timer behind", async () => {
     intercept(submit).reply(200, successXml("<job>42</job>"));
-    intercept(poll).reply(200, successXml("<job><status>ACT</status></job>")).times(30);
+    for (let i = 0; i < 30; i++) intercept(poll).reply(200, successXml("<job><status>ACT</status></job>"));
 
     const startedAt = Date.now();
     expect(await finishPolling(executeLogQuery("traffic", 20, query, target))).toEqual({
       success: false,
       error: "Log query timed out after 30 seconds (job 42)",
     });
-    expect(buildDispatcher).toHaveBeenCalledTimes(31);
+    expect(connectTo).toHaveBeenCalledTimes(31);
     expect(Date.now() - startedAt).toBe(30_000);
     expect(vi.getTimerCount()).toBe(0);
   });
