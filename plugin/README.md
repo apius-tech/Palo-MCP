@@ -1,6 +1,6 @@
 # PanOS MCP
 
-Inspect and manage Palo Alto Networks PA-Series firewalls and Panorama from a conversation with Claude. The plugin runs the open-source [PanOS MCP server](https://github.com/apius-tech/Palo-MCP) locally and gives Claude 117 tools across security and NAT policy, address and service objects, routing, User-ID, IPSec and GlobalProtect VPN, logs, WildFire, certificates and decryption, licenses, and Panorama device groups and templates. It also ships a skill that makes Claude stage changes, show you the diff, and commit only after you confirm.
+Inspect and manage Palo Alto Networks PA-Series firewalls and Panorama from a conversation with Claude. The plugin runs the open-source [PanOS MCP server](https://github.com/apius-tech/PaloPANOS-MCP) locally and gives Claude 117 tools across security and NAT policy, address and service objects, routing, User-ID, IPSec and GlobalProtect VPN, logs, WildFire, certificates and decryption, licenses, and Panorama device groups and templates. It also ships a skill that makes Claude stage changes, show you the diff, and commit only after you confirm.
 
 > **Warning:** this plugin gives Claude direct access to your firewall configuration through the PAN-OS XML API. Models make mistakes. Review every proposed change before it is committed, use an API key for a read-only admin role where you can, and don't point it at production firewalls without understanding the consequences.
 
@@ -54,7 +54,7 @@ Changes are staged in the candidate configuration and only reach the running fir
 
 ## What the plugin runs and sends
 
-- **Runs**: `node server/index.mjs`, the [PanOS MCP server](https://github.com/apius-tech/Palo-MCP) built from this repository's `main` branch as readable, unminified JavaScript. `server/node_modules/` holds only the files of its npm dependencies that the server loads, with their licenses. They are unchanged except for two files of the MCP SDK, which say so in their first line: one has its comments removed, the other picks a smaller schema validator. It doesn't download or install anything.
+- **Runs**: `node server/index.mjs`, the [PanOS MCP server](https://github.com/apius-tech/PaloPANOS-MCP) built from this repository's `main` branch as readable, unminified JavaScript. `server/node_modules/` holds only the files of its npm dependencies that the server loads, with their licenses. They are unchanged except for two files of the MCP SDK, which say so in their first line: one has its comments removed, the other picks a smaller schema validator. It doesn't download or install anything.
 - **Sends**: HTTPS requests to the PAN-OS XML API of the firewall hosts you configure, carrying your API key and the queries and changes Claude makes. They go through the proxy from the **Proxy URL** setting, or, without one, through the proxy in your `HTTPS_PROXY`, `HTTP_PROXY`, or `ALL_PROXY`. A user name and password in those environment variables are ignored and never sent: a proxy that needs a login goes in the setting.
 - **Reads**: the plugin settings above and `~/.config/panos-mcp/firewalls.json` (or the path in `PANOS_FIREWALLS_CONFIG`).
 - **Writes**: nothing.
@@ -65,9 +65,9 @@ Changes are staged in the candidate configuration and only reach the running fir
 - **Use and storage**: firewall responses exist only in memory to answer the current request and are passed to Claude in your conversation. API keys are stored locally, in Claude Code's secure credential store or in your `firewalls.json`.
 - **Third-party sharing**: none. Requests go directly from your machine to your own firewall, or through a proxy you configured.
 - **Retention**: the plugin retains nothing. Conversation data is handled by Claude under your Anthropic account's terms.
-- **Contact**: [open a GitHub issue](https://github.com/apius-tech/Palo-MCP/issues) for privacy questions. Maintained by Apius Technologies SA.
+- **Contact**: [open a GitHub issue](https://github.com/apius-tech/PaloPANOS-MCP/issues) for privacy questions. Maintained by Apius Technologies SA.
 
-Full policy: <https://github.com/apius-tech/Palo-MCP#privacy>. Security reports: <https://github.com/apius-tech/Palo-MCP#security>.
+Full policy: <https://github.com/apius-tech/PaloPANOS-MCP#privacy>. Security reports: <https://github.com/apius-tech/PaloPANOS-MCP#security>.
 
 ## License
 

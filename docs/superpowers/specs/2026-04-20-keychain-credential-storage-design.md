@@ -1,7 +1,7 @@
 # Keychain-Backed Credential Storage for Multi-Firewall Config
 
 **Date:** 2026-04-20
-**Issue:** [#5](https://github.com/apius-tech/Palo-MCP/issues/5)
+**Issue:** [#5](https://github.com/apius-tech/PaloPANOS-MCP/issues/5)
 **Status:** Approved
 
 ## Problem
