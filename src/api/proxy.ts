@@ -214,11 +214,18 @@ function httpTunnel(proxy: ParsedProxy, host: string, port: number, verifyProxyS
     const login = Buffer.from(`${proxy.username}:${proxy.password ?? ""}`).toString("base64");
     headers["proxy-authorization"] = `Basic ${login}`;
   }
-  const options = { method: "CONNECT", host: bareHost(proxy.host), port: proxy.port, path: authority, headers, agent: false as const };
+  const proxyHost = bareHost(proxy.host);
+  const options = { method: "CONNECT", host: proxyHost, port: proxy.port, path: authority, headers, agent: false as const };
 
   return new Promise((resolve, reject) => {
     const req = proxy.scheme === "https"
-      ? httpsRequest({ ...options, rejectUnauthorized: verifyProxySSL })
+      ? httpsRequest({
+          ...options,
+          // Without this, Node checks the proxy's certificate against the Host
+          // header, which names the firewall. Empty for an IP: then host is used.
+          servername: isIP(proxyHost) ? "" : proxyHost,
+          rejectUnauthorized: verifyProxySSL,
+        })
       : httpRequest(options);
     req.setTimeout(CONNECT_TIMEOUT_MS, () => req.destroy(new Error("Proxy connection timed out")));
     req.on("error", (err) => reject(readable(err)));

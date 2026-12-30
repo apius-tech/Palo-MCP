@@ -5,7 +5,7 @@ import { createServer as createHttps } from "https";
 import { connect as netConnect, createServer as createNet, type AddressInfo, type Server, type Socket } from "net";
 import { tmpdir } from "os";
 import { join } from "path";
-import { createServer as createTls } from "tls";
+import { createServer as createTls, getCACertificates, setDefaultCACertificates } from "tls";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { connectTo } from "../../src/api/proxy.js";
 
@@ -116,6 +116,22 @@ describe("connectTo", () => {
     expect(seen).toEqual([]);
     expect(await greeting({ PANOS_PROXY, PANOS_PROXY_VERIFY_SSL: "0" })).toBe("hello");
     expect(seen).toEqual([{ proxy: "https", target: target(), login }]);
+  });
+
+  it("checks the https:// proxy's certificate against the proxy's name, not the firewall's", async () => {
+    const trusted = getCACertificates("default");
+    setDefaultCACertificates([...trusted, readFileSync(join(dir, "cert.pem"), "utf8")]);
+    try {
+      // The certificate is for "localhost".
+      const socket = await connectTo("https://fw.example.test/", false, { PANOS_PROXY: `https://localhost:${port.https}` });
+      socket.destroy();
+      expect(seen).toEqual([{ proxy: "https", target: "fw.example.test:443" }]);
+      seen = [];
+      await expect(greeting({ PANOS_PROXY: `https://user:secret@127.0.0.1:${port.https}` })).rejects.toThrow(/does not match certificate/);
+      expect(seen).toEqual([]);
+    } finally {
+      setDefaultCACertificates(trusted);
+    }
   });
 
   it("lets a SOCKS5 proxy resolve the host name", async () => {
