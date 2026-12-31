@@ -43,6 +43,7 @@ describe("firewalls config", () => {
     delete process.env.PANOS_HOST;
     delete process.env.PANOS_API_KEY;
     delete process.env.PANOS_VERIFY_SSL;
+    delete process.env.PANOS_MCP_INSTALL;
   });
 
   describe("no config file — env var fallback", () => {
@@ -75,6 +76,45 @@ describe("firewalls config", () => {
     });
 
     it("getFirewallEntries returns empty array", () => {
+      expect(getFirewallEntries()).toEqual([]);
+    });
+  });
+
+  describe("settings form and a leftover firewalls.json", () => {
+    const form = { name: "env", host: "10.0.0.1", api_key: "form-key", verify_ssl: false };
+    beforeEach(() => {
+      process.env.PANOS_FIREWALLS_CONFIG = tmpConfig;
+      process.env.PANOS_HOST = form.host;
+      process.env.PANOS_API_KEY = form.api_key;
+      vi.mocked(isKeychainAvailable).mockReturnValue(false);
+    });
+
+    it("the desktop extension uses its form, whatever the file holds", async () => {
+      process.env.PANOS_MCP_INSTALL = "extension";
+      writeConfig({ firewalls: [{ name: "a", host: "a.test", api_key: "file-key" }, { name: "b", host: "b.test", api_key: "file-key" }] });
+      await loadFirewallConfig();
+      expect(resolveFirewall()).toEqual(form);
+      expect(isMultiFirewall()).toBe(false);
+    });
+
+    it("the desktop extension without a filled form still reads the file", async () => {
+      process.env.PANOS_MCP_INSTALL = "extension";
+      process.env.PANOS_API_KEY = "";
+      writeConfig({ firewalls: [{ name: "a", host: "a.test", api_key: "file-key" }] });
+      await loadFirewallConfig();
+      expect(resolveFirewall()?.host).toBe("a.test");
+    });
+
+    it("elsewhere the file wins when it has a usable key", async () => {
+      writeConfig({ firewalls: [{ name: "a", host: "a.test", api_key: "file-key" }] });
+      await loadFirewallConfig();
+      expect(resolveFirewall()?.host).toBe("a.test");
+    });
+
+    it("elsewhere the settings are used when the file has no usable key", async () => {
+      writeConfig({ firewalls: [{ name: "a", host: "a.test" }, { name: "b", host: "b.test" }] });
+      await loadFirewallConfig();
+      expect(resolveFirewall()).toEqual(form);
       expect(getFirewallEntries()).toEqual([]);
     });
   });

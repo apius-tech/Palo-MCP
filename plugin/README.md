@@ -64,7 +64,7 @@ Leave the host and API key empty and create `~/.config/panos-mcp/firewalls.json`
 
 Restrict it with `chmod 600 ~/.config/panos-mcp/firewalls.json`, because the plugin's server can't reach the OS keychain and reads keys from this file in plaintext. For the same reason, keys that the standalone `panos-keygen` tool moved into your keychain aren't visible to the plugin: add `api_key` back to those entries. With more than one entry, every tool takes a `firewall` parameter. Ask Claude to run `list_firewalls` to see the configured targets. Set `PANOS_FIREWALLS_CONFIG` to use a different path.
 
-If you set a host and API key in the plugin settings, they're used only when `firewalls.json` doesn't exist.
+If you set a host and API key in the plugin settings, they're used only when `firewalls.json` doesn't exist or has no usable key.
 
 ## Use it
 
