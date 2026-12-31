@@ -11,7 +11,7 @@ Supports **PA-Series firewalls** (PA-220, PA-415, PA-440, PA-445, PA-450, PA-460
 
 > **Warning:** This server gives an AI model direct access to your firewall configuration via the PanOS API. AI models can make mistakes, misinterpret instructions, or take unintended actions that may disrupt network traffic, modify security policies, or cause outages. **Use at your own risk.** Always review AI-proposed changes before committing, use a read-only API key where possible, and never run against production firewalls without understanding the consequences.
 
-**117 tools across 16 modules** covering firewall management, monitoring, and configuration changes — all from within your AI assistant.
+**118 tools across 16 modules** covering firewall management, monitoring, and configuration changes — all from within your AI assistant.
 
 ## What you can do
 
@@ -45,10 +45,10 @@ Talk to your firewall in plain English. Some examples:
 To generate a key, run this in your own terminal, with your own values. Use a separate admin, with a read-only role if you only want to inspect:
 
 ```bash
-curl -k "https://FIREWALL/api/?type=keygen" --data-urlencode "user=USERNAME" --data-urlencode "password=PASSWORD"
+curl "https://FIREWALL/api/?type=keygen" --data-urlencode "user=USERNAME" --data-urlencode "password=PASSWORD"
 ```
 
-The key is the text between `<key>` and `</key>`. `-k` skips the certificate check, which a self-signed certificate needs, so run it from a trusted management network. Changing that admin's password invalidates the key. More in the [PAN-OS documentation](https://docs.paloaltonetworks.com/ngfw/api/api-authentication-and-security/generate-api-key).
+The key is the text between `<key>` and `</key>`. If curl rejects the certificate, which is usual for a self-signed one, add `--cacert` with the firewall's CA certificate. `-k` skips the check instead, so whoever answers at that address gets the password: use it only on a management network you trust. The command stays in your shell history with the password in it, so remove it there afterwards. Changing that admin's password invalidates the key. More in the [PAN-OS documentation](https://docs.paloaltonetworks.com/ngfw/api/api-authentication-and-security/generate-api-key).
 
 ## Quick Start
 
@@ -56,10 +56,10 @@ The key is the text between `<key>` and `</key>`. `-k` skips the certificate che
 |---|---|
 | Chat in **Claude Desktop**, one firewall | [Desktop Extension](#claude-desktop--desktop-extension-single-firewall): one file, no terminal, no Node.js setup |
 | Chat in **Claude Desktop**, several firewalls | [npx](#claude-desktop--npx-single-or-multiple-firewalls) |
-| **Claude Code** or **Cowork** | [Claude plugin](#claude-plugin-claude-code-and-cowork) |
+| **Claude Code** | [Claude plugin](#claude-plugin-claude-code) |
 | **Cursor** or another MCP client | [Cursor](#cursor) |
 
-Then ask *"Show me the firewall system info"* to check the connection. If no firewall is configured yet, Claude tells you what to do next.
+Then ask ***"Help me get started with Palo PanOS"***. Claude checks the setup, leads you through whatever is missing, and suggests first questions.
 
 > **Single firewall vs. multi-firewall:** The Desktop Extension supports **one firewall** configured at install time. For managing multiple firewalls or Panorama instances simultaneously, use the npx or Claude Code CLI installation with the `panos-keygen` setup described in [Multiple firewalls](#multiple-firewalls).
 
@@ -101,7 +101,7 @@ claude mcp add panos \
   -- npx -y github:apius-tech/PaloPANOS-MCP
 ```
 
-### Claude plugin (Claude Code and Cowork)
+### Claude plugin (Claude Code)
 
 The **`apius-palo-panos`** plugin bundles this server with two skills: one leads you through the setup, the other makes Claude stage changes and ask before committing. Install it from this repository's marketplace:
 
@@ -118,7 +118,7 @@ If you installed it under its old name, `apius-panos-mcp@apius-panos`, updating 
 claude plugin marketplace remove apius-panos
 ```
 
-The plugin itself is on the [`claude-plugin`](https://github.com/apius-tech/PaloPANOS-MCP/tree/claude-plugin) branch, which every release updates. You can also download that branch as a zip and upload it in claude.ai under **Customize > Plugins > Add > Upload plugin**. Local MCP servers run in Claude Code and in Cowork sessions on your computer, but not in regular chat. The plugin's [README](plugin/README.md) covers configuration. To change the plugin, edit `plugin/`, not the `claude-plugin` branch, which `scripts/publish-plugin.js` regenerates on every release.
+The plugin itself is on the [`claude-plugin`](https://github.com/apius-tech/PaloPANOS-MCP/tree/claude-plugin) branch, which every release updates. You can also download that branch as a zip and upload it in claude.ai under **Customize > Plugins > Add > Upload plugin**. Its server runs in Claude Code, but not in regular chat. Cowork is not tested yet. The plugin's [README](plugin/README.md) covers configuration. To change the plugin, edit `plugin/`, not the `claude-plugin` branch, which `scripts/publish-plugin.js` regenerates on every release.
 
 ### Cursor
 
@@ -189,7 +189,7 @@ When multiple entries are configured, every tool accepts a `firewall: <name>` pa
 | Licenses | 2 | License info and usage |
 | Config | 5 | Set/delete config, commit, Panorama commit, Panorama push |
 | Utility | 2 | Arbitrary op commands, XPath config reads |
-| Firewalls | 1 | List configured firewall targets |
+| Setup | 2 | `get_started` (guided setup and connection check), list of configured firewalls |
 
 ## Safety Labels
 

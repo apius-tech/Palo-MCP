@@ -6,6 +6,7 @@
         "${CLAUDE_PLUGIN_ROOT}/server/index.mjs"
       ],
       "env": {
+        "PANOS_MCP_INSTALL": "plugin",
         "PANOS_HOST": "${user_config.host}",
         "PANOS_API_KEY": "${user_config.api_key}",
         "PANOS_VERIFY_SSL": "${user_config.verify_ssl}",
