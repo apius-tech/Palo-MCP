@@ -6,6 +6,7 @@ import { loadFirewallConfig } from "./config/firewalls.js";
 import { isKeychainAvailable } from "./config/keychain.js";
 import { describeProxy } from "./api/proxy.js";
 
+import { registerStartTools } from "./tools/start.js";
 import { registerFirewallTools } from "./tools/firewalls.js";
 import { registerSystemTools } from "./tools/system.js";
 import { registerNetworkTools } from "./tools/network.js";
@@ -27,7 +28,7 @@ const VERSION = "1.3.39";
 
 const INSTRUCTIONS = `Manages Palo Alto Networks firewalls and Panorama through the PAN-OS XML API.
 
-- If no firewall is configured, the tools return setup steps: guide the user through them. Never ask for an API key or password in the conversation.
+- When someone uses this server for the first time, asks what it can do, or a tool reports missing settings or a failed connection, call get_started and guide them through its answer in their language, one step at a time. Never ask for an API key or password in the conversation.
 - Call list_firewalls first when the target is unclear. If it reports firewall_param_required, pass "firewall" to every tool.
 - Tools labelled [MODIFIES CONFIG] only stage changes in the candidate configuration. Nothing reaches live traffic until commit runs; on Panorama that is panorama_commit, then panorama_push_to_devices.
 - Before committing or pushing, show the user the staged changes and get their confirmation.
@@ -37,6 +38,7 @@ const INSTRUCTIONS = `Manages Palo Alto Networks firewalls and Panorama through 
 function createServer(): McpServer {
   const server = new McpServer({ name: "panos-mcp", version: VERSION }, { instructions: INSTRUCTIONS });
 
+  registerStartTools(server);
   registerFirewallTools(server);
   registerSystemTools(server);
   registerNetworkTools(server);

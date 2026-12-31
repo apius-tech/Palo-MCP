@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "panos-mcp",
   "version": "1.3.39",
-  "description": "Control Palo Alto Networks PA-Series firewalls and Panorama with AI. 117 tools across 16 modules: security policies, NAT, objects, VPN, logs, WildFire, GlobalProtect, decryption, and more. Supports staged commits and read-only inspection. For multi-firewall setups use the CLI mode — see github.com/apius-tech/PaloPANOS-MCP.",
+  "description": "Control Palo Alto Networks PA-Series firewalls and Panorama with AI. 118 tools across 16 modules: security policies, NAT, objects, VPN, logs, WildFire, GlobalProtect, decryption, and more. Supports staged commits and read-only inspection. For multi-firewall setups use the CLI mode — see github.com/apius-tech/PaloPANOS-MCP.",
   "author": { "name": "Apius Technologies SA", "url": "https://github.com/apius-tech" },
   "homepage": "https://github.com/apius-tech/PaloPANOS-MCP",
   "repository": { "type": "git", "url": "https://github.com/apius-tech/PaloPANOS-MCP" },
@@ -15,12 +15,14 @@
       "command": "node",
       "args": ["${__dirname}/server/index.cjs"],
       "env": {
+        "PANOS_MCP_INSTALL": "extension",
         "PANOS_HOST": "${user_config.host}",
         "PANOS_API_KEY": "${user_config.api_key}"
       }
     }
   },
   "tools": [
+    { "name": "get_started", "description": "Checks the setup and connection, says what to do next, and suggests first questions" },
     { "name": "get_firewall_info", "description": "Retrieves system information from the PanOS firewall" },
     { "name": "get_ha_status", "description": "Retrieves high-availability state and peer information" },
     { "name": "get_active_sessions", "description": "Retrieves active session count and summary" },

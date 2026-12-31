@@ -1,6 +1,6 @@
 # Palo PanOS MCP by Apius
 
-Inspect and manage Palo Alto Networks PA-Series firewalls and Panorama from a conversation with Claude. The plugin runs the open-source [PanOS MCP server](https://github.com/apius-tech/PaloPANOS-MCP) locally and gives Claude 117 tools across security and NAT policy, address and service objects, routing, User-ID, IPSec and GlobalProtect VPN, logs, WildFire, certificates and decryption, licenses, and Panorama device groups and templates. It also ships two skills: one leads you through the setup, the other makes Claude stage changes, show you the diff, and commit only after you confirm.
+Inspect and manage Palo Alto Networks PA-Series firewalls and Panorama from a conversation with Claude. The plugin runs the open-source [PanOS MCP server](https://github.com/apius-tech/PaloPANOS-MCP) locally and gives Claude 118 tools across security and NAT policy, address and service objects, routing, User-ID, IPSec and GlobalProtect VPN, logs, WildFire, certificates and decryption, licenses, and Panorama device groups and templates. It also ships two skills: one leads you through the setup, the other makes Claude stage changes, show you the diff, and commit only after you confirm.
 
 > **Warning:** this plugin gives Claude direct access to your firewall configuration through the PAN-OS XML API. Models make mistakes. Review every proposed change before it is committed, use an API key for a read-only admin role where you can, and don't point it at production firewalls without understanding the consequences.
 
@@ -8,10 +8,10 @@ Inspect and manage Palo Alto Networks PA-Series firewalls and Panorama from a co
 
 | You use | Install |
 |---|---|
-| **Claude Code** | This plugin |
-| **Cowork** on your computer | This plugin, with your firewalls in [`firewalls.json`](#several-firewalls-or-cowork), because Cowork doesn't ask for settings |
+| **Claude Code**, in the terminal or an IDE | This plugin |
 | **Chat in Claude Desktop** | The desktop extension instead: download [`panos-mcp.mcpb`](https://github.com/apius-tech/PaloPANOS-MCP/releases/latest), double-click it, fill in the form |
 | **claude.ai in a browser, or mobile** | Not possible: they can't start a local server |
+| **Cowork** | Not tested yet. It doesn't ask for the plugin's settings, so use one of the first two instead |
 
 The plugin's server is a local process, so you need [**Node.js**](https://nodejs.org) **22.19 or later**. In chat, only the plugin's skills load, without the firewall tools.
 
@@ -26,7 +26,7 @@ claude plugin install apius-palo-panos@apius-palo-panos
 
 Then run `/plugin configure apius-palo-panos@apius-palo-panos` in Claude Code.
 
-Stuck? Ask Claude: *"Help me connect my firewall"*. The `panos-setup` skill leads you through it.
+Then ask Claude: ***"Help me get started with Palo PanOS"***. It checks the setup, leads you through whatever is missing, and suggests first questions.
 
 ## Set up
 
@@ -49,7 +49,7 @@ Enable the plugin and fill in:
 - **Verify TLS certificate** (optional): turn it on if the firewall has a certificate your system trusts. It's off by default because most firewalls use a self-signed one.
 - **Proxy URL** (optional): only if the firewall is reachable through a proxy, for example `socks5h://user:password@proxy.example.com:1080`. It's kept in the secure credential store too.
 
-### Several firewalls, or Cowork
+### Several firewalls
 
 Leave the host and API key empty and create `~/.config/panos-mcp/firewalls.json`:
 
@@ -68,7 +68,7 @@ If you set a host and API key in the plugin settings, they're used only when `fi
 
 ## Use it
 
-Start with "Show me the firewall system info" to check the connection. Then ask in plain language, for example:
+Start with "Help me get started with Palo PanOS" to check the connection. Then ask in plain language, for example:
 
 - "Show me the security rules that allow traffic from untrust to the DMZ"
 - "Which GlobalProtect users are connected right now?"

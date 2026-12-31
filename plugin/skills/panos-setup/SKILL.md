@@ -11,9 +11,9 @@ Lead the user one step at a time and wait for each step to work before giving th
 
 ## 1. Find out where they are
 
-Check whether PanOS tools such as `list_firewalls` are available to you.
+Check whether PanOS tools such as `get_started` are available to you.
 
-- **Tools available:** call `list_firewalls`. If it lists a firewall, go to step 4. If not, go to step 2.
+- **Tools available:** call `get_started` and follow its answer: it checks the settings and the connection and gives the steps for whatever is missing. Use the sections below for detail.
 - **No tools:** the plugin's server isn't running here. Ask which app they use:
 
 | App | What to do |
@@ -21,7 +21,7 @@ Check whether PanOS tools such as `list_firewalls` are available to you.
 | Chat in Claude Desktop | A plugin's local server doesn't run in chat. Use the desktop extension: download `panos-mcp.mcpb` from <https://github.com/apius-tech/PaloPANOS-MCP/releases/latest>, double-click it, and enter the firewall host and API key in the form. Do step 2 first. |
 | claude.ai in a browser, or mobile | Can't reach a firewall from there. Use Claude Desktop with the extension, or Claude Code, on a computer that can reach the firewall. |
 | Claude Code | Check that `node --version` is 22.19 or later, that the plugin is enabled in `/plugin`, and the server's status in `/mcp`. |
-| Cowork on a computer | Check `node --version` as above, then use `firewalls.json` in step 3. |
+| Cowork | Not tested, and the app may not pass the settings to the plugin. Suggest Claude Code, or the desktop extension in chat. |
 
 ## 2. Get the host and an API key
 
@@ -39,7 +39,7 @@ Check whether PanOS tools such as `list_firewalls` are available to you.
 
 - **Claude Code:** open `/plugin`, select **Palo PanOS MCP by Apius**, configure it, then start a new session.
 - **Claude Desktop extension:** the form shown at installation, later under Settings > Extensions.
-- **Cowork, or several firewalls:** create `~/.config/panos-mcp/firewalls.json`. Offer to create it with placeholders; the user fills in the keys in an editor. Then `chmod 600` it on macOS or Linux and start a new session.
+- **Several firewalls (Claude Code):** create `~/.config/panos-mcp/firewalls.json`. Offer to create it with placeholders; the user fills in the keys in an editor. Then `chmod 600` it on macOS or Linux and start a new session.
 
   ```json
   {
@@ -51,7 +51,7 @@ Check whether PanOS tools such as `list_firewalls` are available to you.
 
 ## 4. Check the connection
 
-Call `get_firewall_info` and tell the user which firewall answered (hostname, model, version). Then suggest a first read-only question, such as "Which rules allow traffic from the internet?".
+Call `get_started` and tell the user which firewalls answered (hostname, model, version). Then offer a few of the questions in `try_asking`.
 
 If it fails:
 

@@ -71,11 +71,12 @@ describe("stdio server", () => {
     ["settings the client didn't fill in", { PANOS_HOST: "${user_config.host}", PANOS_API_KEY: "${user_config.api_key}" }],
     ["a host without a key", { PANOS_HOST: "fw.example.test" }],
   ])("guides a new user through the setup with %s", async (_, settings) => {
-    const [list, info] = await exchange([call(1, "list_firewalls"), call(2, "get_firewall_info")], settings);
+    const [list, info, start] = await exchange([call(1, "list_firewalls"), call(2, "get_firewall_info"), call(3, "get_started")], settings);
     const data = JSON.parse(list.result.content[0].text);
     expect(data.firewalls).toEqual([]);
-    expect(data.setup).toContain("Claude Desktop extension");
-    expect(info.result.content[0].text).toContain("Claude Desktop extension");
+    expect(data.setup).toContain("Call get_started");
+    expect(info.result.content[0].text).toContain("Call get_started");
+    expect(JSON.parse(start.result.content[0].text)).toMatchObject({ ready: false, problem: "No firewall is configured yet." });
   });
 
   it("keeps serving with a broken firewalls.json and doesn't quote its keys", async () => {
@@ -100,6 +101,6 @@ describe("stdio server", () => {
     ]);
     expect(discover.result.supportedVersions).toContain("2026-07-28");
     expect(discover.result.instructions).toContain("list_firewalls");
-    expect(list.result.tools).toHaveLength(117);
+    expect(list.result.tools).toHaveLength(118);
   });
 });
