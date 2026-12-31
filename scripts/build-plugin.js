@@ -1,4 +1,4 @@
-// Assembles the Claude plugin (directory listing "apius-panos-mcp") into
+// Assembles the Claude plugin (directory listing "apius-palo-panos") into
 // build/plugin/ from the sources in plugin/ plus the server as readable source.
 //
 // The directory's validator only accepts files it can read in full (text, at
