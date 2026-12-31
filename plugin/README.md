@@ -10,7 +10,7 @@ Inspect and manage Palo Alto Networks PA-Series firewalls and Panorama from a co
 |---|---|
 | **Claude Code**, in the terminal or an IDE | This plugin |
 | **The Claude app** on your computer (chat and Cowork) | The desktop extension instead: download [`panos-mcp.mcpb`](https://github.com/apius-tech/PaloPANOS-MCP/releases/latest/download/panos-mcp.mcpb), double-click it, fill in the form. The app doesn't ask for a plugin's settings, so the plugin alone can't connect there |
-| **claude.ai in a browser, or mobile** | Set up the desktop extension on a computer first. Nothing can be installed from here |
+| **claude.ai in a browser, or mobile** | Set up the desktop extension on a computer first. A plugin added here brings only its skills: its server can't run in a browser or on a phone |
 
 The plugin's server is a local process, so you need [**Node.js**](https://nodejs.org) **22.19 or later**. The desktop extension doesn't need it: the Claude app brings its own. On Team and Enterprise plans an admin can restrict which extensions may be installed.
 
