@@ -42,21 +42,30 @@ Talk to your firewall in plain English. Some examples:
 - A PanOS firewall or Panorama appliance with API access enabled
 - A PanOS API key ([how to generate](https://docs.paloaltonetworks.com/ngfw/api/api-authentication-and-security/generate-api-key))
 
-To generate a PanOS API key directly from a firewall, use the XML API keygen endpoint:
+To generate a key, run this in your own terminal, with your own values. Use a separate admin, with a read-only role if you only want to inspect:
 
 ```bash
-curl -k -X GET 'https://<FIREWALL_IP_OR_HOST>/api/?type=keygen&user=<USERNAME>&password=<PASSWORD>'
+curl -k "https://FIREWALL/api/?type=keygen" --data-urlencode "user=USERNAME" --data-urlencode "password=PASSWORD"
 ```
 
-This sends credentials in the request URL and skips TLS certificate verification. Use it only from a trusted management network, and prefer a scoped or read-only API key where possible.
+The key is the text between `<key>` and `</key>`. `-k` skips the certificate check, which a self-signed certificate needs, so run it from a trusted management network. Changing that admin's password invalidates the key. More in the [PAN-OS documentation](https://docs.paloaltonetworks.com/ngfw/api/api-authentication-and-security/generate-api-key).
 
 ## Quick Start
+
+| You use | Go to |
+|---|---|
+| Chat in **Claude Desktop**, one firewall | [Desktop Extension](#claude-desktop--desktop-extension-single-firewall): one file, no terminal, no Node.js setup |
+| Chat in **Claude Desktop**, several firewalls | [npx](#claude-desktop--npx-single-or-multiple-firewalls) |
+| **Claude Code** or **Cowork** | [Claude plugin](#claude-plugin-claude-code-and-cowork) |
+| **Cursor** or another MCP client | [Cursor](#cursor) |
+
+Then ask *"Show me the firewall system info"* to check the connection. If no firewall is configured yet, Claude tells you what to do next.
 
 > **Single firewall vs. multi-firewall:** The Desktop Extension supports **one firewall** configured at install time. For managing multiple firewalls or Panorama instances simultaneously, use the npx or Claude Code CLI installation with the `panos-keygen` setup described in [Multiple firewalls](#multiple-firewalls).
 
 ### Claude Desktop — Desktop Extension (single firewall)
 
-1. Download the latest `panos-mcp.mcpb` from [Releases](https://github.com/apius-tech/PaloPANOS-MCP/releases)
+1. Download [`panos-mcp.mcpb`](https://github.com/apius-tech/PaloPANOS-MCP/releases/latest/download/panos-mcp.mcpb)
 2. Double-click the file — Claude Desktop opens an install dialog
 3. Enter your **Firewall Host** and **API Key** when prompted
 
@@ -86,14 +95,15 @@ Config file location: **macOS** `~/Library/Application Support/Claude/claude_des
 ### Claude Code (CLI)
 
 ```bash
-claude mcp add panos -- npx -y github:apius-tech/PaloPANOS-MCP \
+claude mcp add panos \
   --env PANOS_HOST=your-firewall-or-panorama \
-  --env PANOS_API_KEY=your-api-key
+  --env PANOS_API_KEY=your-api-key \
+  -- npx -y github:apius-tech/PaloPANOS-MCP
 ```
 
 ### Claude plugin (Claude Code and Cowork)
 
-The **`apius-palo-panos`** plugin bundles this server with a skill that makes Claude stage changes and ask before committing. Install it from this repository's marketplace:
+The **`apius-palo-panos`** plugin bundles this server with two skills: one leads you through the setup, the other makes Claude stage changes and ask before committing. Install it from this repository's marketplace:
 
 ```bash
 claude plugin marketplace add apius-tech/PaloPANOS-MCP
@@ -136,9 +146,9 @@ Replace `your-firewall-or-panorama` with your firewall/Panorama IP or hostname, 
 For managing more than one firewall or Panorama, use the `panos-keygen` CLI to register each one. It generates an API key, stores it in your OS keychain, and writes the host entry to `~/.config/panos-mcp/firewalls.json`:
 
 ```bash
-npx panos-keygen --host fw-hq.example.com     --user admin --name hq-fw
-npx panos-keygen --host fw-branch.example.com --user admin --name branch-fw
-npx panos-keygen --host panorama.example.com  --user admin --name panorama
+npx -y -p github:apius-tech/PaloPANOS-MCP panos-keygen --host fw-hq.example.com --user admin --name hq-fw
+npx -y -p github:apius-tech/PaloPANOS-MCP panos-keygen --host fw-branch.example.com --user admin --name branch-fw
+npx -y -p github:apius-tech/PaloPANOS-MCP panos-keygen --host panorama.example.com --user admin --name panorama
 ```
 
 You will be prompted for the password. The API key is stored in the OS keychain (macOS Keychain, Windows Credential Manager, Linux Secret Service) — never in the JSON file.
@@ -188,19 +198,6 @@ Every tool is labeled to indicate its impact:
 - **`[READ-ONLY]`** — Only reads data; no changes to the firewall
 - **`[MODIFIES CONFIG]`** — Stages or commits configuration changes that affect live traffic
 - **`[ADVANCED]`** — Accepts arbitrary commands; impact depends on the input
-
-## API Key
-
-Generate a PanOS API key from the firewall web UI or CLI:
-
-**Web UI:** Device → Administrators → your admin user → Generate API Key
-
-**CLI:**
-```bash
-curl -k 'https://YOUR-FIREWALL/api/?type=keygen&user=admin&password=YOUR-PASSWORD'
-```
-
-See [PanOS documentation](https://docs.paloaltonetworks.com/ngfw/api/api-authentication-and-security/generate-api-key) for details.
 
 ## Proxy support
 

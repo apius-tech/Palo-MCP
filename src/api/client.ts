@@ -1,7 +1,8 @@
 import { request } from "http";
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import { XMLParser } from "fast-xml-parser";
-import { resolveFirewall, isMultiFirewall } from "../config/firewalls.js";
+import { getConfigError, getFirewallEntries, resolveFirewall, isMultiFirewall } from "../config/firewalls.js";
+import { NOT_CONFIGURED } from "../config/setup-help.js";
 import { connectTo, describeProxy } from "./proxy.js";
 
 const xmlParser = new XMLParser({
@@ -22,6 +23,9 @@ export interface FirewallTarget {
 }
 
 export function resolveTarget(firewallParam?: string): FirewallTarget | ApiResponse {
+  const configError = getConfigError();
+  if (configError) return { success: false, error: configError };
+
   if (isMultiFirewall() && !firewallParam) {
     return {
       success: false,
@@ -31,6 +35,14 @@ export function resolveTarget(firewallParam?: string): FirewallTarget | ApiRespo
 
   const entry = resolveFirewall(firewallParam);
   if (!entry) {
+    const entries = getFirewallEntries();
+    const keyless = firewallParam ? entries.find((e) => e.name === firewallParam) : entries[0];
+    if (keyless) {
+      return {
+        success: false,
+        error: `No API key available for firewall '${keyless.name}'. If its key is in the system keychain, the Claude plugin can't read it: have the user add "api_key" to that entry in firewalls.json, in an editor and not in the conversation.`,
+      };
+    }
     if (firewallParam) {
       return {
         success: false,
@@ -39,7 +51,7 @@ export function resolveTarget(firewallParam?: string): FirewallTarget | ApiRespo
     }
     return {
       success: false,
-      error: "No firewall configured. Set PANOS_HOST/PANOS_API_KEY environment variables or provide a firewalls.json config file.",
+      error: NOT_CONFIGURED,
     };
   }
 

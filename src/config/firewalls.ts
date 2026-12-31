@@ -31,6 +31,33 @@ function toFileEntry({ name, host, verify_ssl }: { name: string; host: string; v
   return { name, host, ...(verify_ssl && { verify_ssl }) };
 }
 
+/** A client that doesn't support plugin settings passes "${user_config.host}" through unchanged. */
+function envSetting(name: string): string {
+  const value = (process.env[name] ?? "").trim();
+  return value.startsWith("${") ? "" : value;
+}
+
+let configError: string | null = null;
+
+/** Why firewalls.json couldn't be used, or null. */
+export function getConfigError(): string | null {
+  return configError;
+}
+
+/** Leaves out the parser's own message, because it quotes the file, which can hold API keys. */
+function parseConfig(raw: string, path: string) {
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    throw new Error(`${path} isn't valid JSON. Check for a missing comma, quote or bracket.`);
+  }
+  const parsed = firewallConfigSchema.safeParse(json);
+  if (parsed.success) return parsed.data;
+  const problems = parsed.error.issues.map((i) => `${i.path.join(".") || "file"}: ${i.message}`);
+  throw new Error(`${path} has a problem: ${problems.join("; ")}`);
+}
+
 let entries: Array<{ name: string; host: string; verify_ssl: boolean }> = [];
 const keyMap = new Map<string, string>();
 
@@ -43,6 +70,7 @@ export function getConfigPath(): string {
 export async function loadFirewallConfig(): Promise<void> {
   entries = [];
   keyMap.clear();
+  configError = null;
 
   await initKeychain();
 
@@ -55,7 +83,15 @@ export async function loadFirewallConfig(): Promise<void> {
     return;
   }
 
-  const parsed = firewallConfigSchema.parse(JSON.parse(raw));
+  let parsed: z.infer<typeof firewallConfigSchema>;
+  try {
+    parsed = parseConfig(raw, configPath);
+  } catch (error) {
+    // Keep serving: every request then reports this problem to the user.
+    configError = (error as Error).message;
+    process.stderr.write(`[panos-mcp] ERROR: ${configError}\n`);
+    return;
+  }
   const fileEntries = parsed.firewalls.map((e) => ({
     name: e.name,
     host: sanitizeHost(e.host),
@@ -125,8 +161,8 @@ export function resolveFirewall(name?: string): FirewallEntry | null {
   if (entries.length > 1) return null;
 
   // No config entries — fall back to env vars
-  const host = sanitizeHost(process.env.PANOS_HOST ?? "");
-  const api_key = (process.env.PANOS_API_KEY ?? "").trim();
+  const host = sanitizeHost(envSetting("PANOS_HOST"));
+  const api_key = envSetting("PANOS_API_KEY");
   const verify_ssl = /^(1|true)$/i.test(process.env.PANOS_VERIFY_SSL?.trim() ?? "");
   if (host && api_key) return { name: "env", host, api_key, verify_ssl };
 

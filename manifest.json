@@ -149,7 +149,7 @@
     "api_key": {
       "type": "string",
       "title": "API Key",
-      "description": "PanOS API key",
+      "description": "PAN-OS XML API key, best for a read-only admin. How to create one: github.com/apius-tech/PaloPANOS-MCP#prerequisites",
       "sensitive": true,
       "required": true
     }

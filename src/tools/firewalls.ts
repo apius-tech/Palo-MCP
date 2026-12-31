@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { getFirewallEntries, isMultiFirewall } from "../config/firewalls.js";
+import { getConfigError, getFirewallEntries, isMultiFirewall, resolveFirewall } from "../config/firewalls.js";
+import { NOT_CONFIGURED } from "../config/setup-help.js";
 
 export function registerFirewallTools(server: McpServer) {
   server.registerTool(
@@ -27,17 +28,16 @@ export function registerFirewallTools(server: McpServer) {
 
       const firewalls = entries.map((e) => ({ name: e.name, host: e.host }));
 
-      const data = {
+      const data: { mode: string; firewall_param_required: boolean; firewalls: typeof firewalls; setup?: string } = {
         mode,
         firewall_param_required: multi,
         firewalls,
       };
 
       if (entries.length === 0) {
-        const host = process.env.PANOS_HOST;
-        if (host) {
-          data.firewalls = [{ name: "env", host }];
-        }
+        const env = getConfigError() ? null : resolveFirewall();
+        if (env) data.firewalls = [{ name: env.name, host: env.host }];
+        else data.setup = getConfigError() ?? NOT_CONFIGURED;
       }
 
       return {
