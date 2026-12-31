@@ -1,16 +1,19 @@
 # Palo PanOS MCP by Apius
 
-Inspect and manage Palo Alto Networks PA-Series firewalls and Panorama from a conversation with Claude. The plugin runs the open-source [PanOS MCP server](https://github.com/apius-tech/PaloPANOS-MCP) locally and gives Claude 117 tools across security and NAT policy, address and service objects, routing, User-ID, IPSec and GlobalProtect VPN, logs, WildFire, certificates and decryption, licenses, and Panorama device groups and templates. It also ships a skill that makes Claude stage changes, show you the diff, and commit only after you confirm.
+Inspect and manage Palo Alto Networks PA-Series firewalls and Panorama from a conversation with Claude. The plugin runs the open-source [PanOS MCP server](https://github.com/apius-tech/PaloPANOS-MCP) locally and gives Claude 117 tools across security and NAT policy, address and service objects, routing, User-ID, IPSec and GlobalProtect VPN, logs, WildFire, certificates and decryption, licenses, and Panorama device groups and templates. It also ships two skills: one leads you through the setup, the other makes Claude stage changes, show you the diff, and commit only after you confirm.
 
 > **Warning:** this plugin gives Claude direct access to your firewall configuration through the PAN-OS XML API. Models make mistakes. Review every proposed change before it is committed, use an API key for a read-only admin role where you can, and don't point it at production firewalls without understanding the consequences.
 
-## Where it runs
+## Which one do I need?
 
-The MCP server is a local process started with `node`, so you need **Node.js 22.19 or later on your PATH**.
+| You use | Install |
+|---|---|
+| **Claude Code** | This plugin |
+| **Cowork** on your computer | This plugin, with your firewalls in [`firewalls.json`](#several-firewalls-or-cowork), because Cowork doesn't ask for settings |
+| **Chat in Claude Desktop** | The desktop extension instead: download [`panos-mcp.mcpb`](https://github.com/apius-tech/PaloPANOS-MCP/releases/latest), double-click it, fill in the form |
+| **claude.ai in a browser, or mobile** | Not possible: they can't start a local server |
 
-- **Claude Code**: fully supported. Claude Code prompts for the firewall host and API key when you enable the plugin.
-- **Cowork (sessions on your computer)**: supported, but Cowork doesn't prompt for settings. Configure your firewalls in `~/.config/panos-mcp/firewalls.json` (see below).
-- **Chat on claude.ai, the desktop app, and mobile**: local MCP servers don't run there. Only the skill loads.
+The plugin's server is a local process, so you need [**Node.js**](https://nodejs.org) **22.19 or later**. In chat, only the plugin's skills load, without the firewall tools.
 
 ## Install
 
@@ -23,14 +26,26 @@ claude plugin install apius-palo-panos@apius-palo-panos
 
 Then run `/plugin configure apius-palo-panos@apius-palo-panos` in Claude Code.
 
+Stuck? Ask Claude: *"Help me connect my firewall"*. The `panos-setup` skill leads you through it.
+
 ## Set up
+
+### Get an API key
+
+Use a separate admin for this, with a read-only role if you only want to inspect. The role must allow the XML API (**Device > Admin Roles > XML API**). In your own terminal, with your own values:
+
+```bash
+curl -k "https://FIREWALL/api/?type=keygen" --data-urlencode "user=USERNAME" --data-urlencode "password=PASSWORD"
+```
+
+The key is the text between `<key>` and `</key>`. `-k` skips the certificate check, which a self-signed certificate needs, so run it from a trusted management network. Changing that admin's password invalidates the key. More in the [PAN-OS documentation](https://docs.paloaltonetworks.com/ngfw/api/api-authentication-and-security/generate-api-key).
 
 ### Single firewall (Claude Code)
 
 Enable the plugin and fill in:
 
 - **Firewall host**: hostname or IP of the firewall or Panorama, for example `fw.example.com`
-- **API key**: a PAN-OS XML API key for that host. Generate it in the firewall web UI under Device > Administrators > your admin > Generate API Key. Claude Code keeps it in your system's secure credential store.
+- **API key**: the key from the previous step. Claude Code keeps it in your system's secure credential store.
 - **Verify TLS certificate** (optional): turn it on if the firewall has a certificate your system trusts. It's off by default because most firewalls use a self-signed one.
 - **Proxy URL** (optional): only if the firewall is reachable through a proxy, for example `socks5h://user:password@proxy.example.com:1080`. It's kept in the secure credential store too.
 
@@ -53,7 +68,7 @@ If you set a host and API key in the plugin settings, they're used only when `fi
 
 ## Use it
 
-Ask in plain language, for example:
+Start with "Show me the firewall system info" to check the connection. Then ask in plain language, for example:
 
 - "Show me the security rules that allow traffic from untrust to the DMZ"
 - "Which GlobalProtect users are connected right now?"

@@ -78,6 +78,27 @@ function sanitizeHost(host) {
 function toFileEntry({ name, host, verify_ssl }) {
   return { name, host, ...verify_ssl && { verify_ssl } };
 }
+function envSetting(name) {
+  const value = (process.env[name] ?? "").trim();
+  return value.startsWith("${") ? "" : value;
+}
+var configError = null;
+function getConfigError() {
+  return configError;
+}
+function parseConfig(raw, path) {
+  let json;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    throw new Error(`${path} isn't valid JSON. Check for a missing comma, quote or bracket.`);
+  }
+  const parsed = firewallConfigSchema.safeParse(json);
+  if (parsed.success)
+    return parsed.data;
+  const problems = parsed.error.issues.map((i) => `${i.path.join(".") || "file"}: ${i.message}`);
+  throw new Error(`${path} has a problem: ${problems.join("; ")}`);
+}
 var entries = [];
 var keyMap = /* @__PURE__ */ new Map();
 var defaultConfigPath = join(homedir(), ".config", "panos-mcp", "firewalls.json");
@@ -87,6 +108,7 @@ function getConfigPath() {
 async function loadFirewallConfig() {
   entries = [];
   keyMap.clear();
+  configError = null;
   await initKeychain();
   const configPath = getConfigPath();
   let raw;
@@ -95,7 +117,15 @@ async function loadFirewallConfig() {
   } catch {
     return;
   }
-  const parsed = firewallConfigSchema.parse(JSON.parse(raw));
+  let parsed;
+  try {
+    parsed = parseConfig(raw, configPath);
+  } catch (error) {
+    configError = error.message;
+    process.stderr.write(`[panos-mcp] ERROR: ${configError}
+`);
+    return;
+  }
   const fileEntries = parsed.firewalls.map((e) => ({
     name: e.name,
     host: sanitizeHost(e.host),
@@ -156,8 +186,8 @@ function resolveFirewall(name) {
   }
   if (entries.length > 1)
     return null;
-  const host = sanitizeHost(process.env.PANOS_HOST ?? "");
-  const api_key = (process.env.PANOS_API_KEY ?? "").trim();
+  const host = sanitizeHost(envSetting("PANOS_HOST"));
+  const api_key = envSetting("PANOS_API_KEY");
   const verify_ssl = /^(1|true)$/i.test(process.env.PANOS_VERIFY_SSL?.trim() ?? "");
   if (host && api_key)
     return { name: "env", host, api_key, verify_ssl };
@@ -374,6 +404,20 @@ function describeProxy(env = process.env) {
 
 // dist/tools/firewalls.js
 import { z as z2 } from "zod";
+
+// dist/config/setup-help.js
+var SETUP_GUIDE_URL = "https://github.com/apius-tech/PaloPANOS-MCP/blob/main/plugin/README.md#set-up";
+var NOT_CONFIGURED = `No firewall configured yet. Walk the user through connecting one, a step at a time. Never ask them to paste an API key or password into the conversation.
+
+1. They need the hostname or IP of the firewall or Panorama, and a PAN-OS API key, best for a read-only admin. How to create the key: ${SETUP_GUIDE_URL}
+2. They enter both where they installed this server:
+   - Claude Code plugin: open /plugin, select "Palo PanOS MCP by Apius" and configure it.
+   - Claude Desktop extension (.mcpb): Settings > Extensions > the PanOS extension > Configure.
+   - Cowork, or several firewalls: ~/.config/panos-mcp/firewalls.json, described in the guide above.
+   - Other MCP clients: PANOS_HOST and PANOS_API_KEY in the server's "env" settings.
+3. They restart the app or start a new session. Then call get_firewall_info to check the connection.`;
+
+// dist/tools/firewalls.js
 function registerFirewallTools(server) {
   server.registerTool("list_firewalls", {
     title: "List Firewalls",
@@ -398,10 +442,11 @@ function registerFirewallTools(server) {
       firewalls
     };
     if (entries2.length === 0) {
-      const host = process.env.PANOS_HOST;
-      if (host) {
-        data.firewalls = [{ name: "env", host }];
-      }
+      const env = getConfigError() ? null : resolveFirewall();
+      if (env)
+        data.firewalls = [{ name: env.name, host: env.host }];
+      else
+        data.setup = getConfigError() ?? NOT_CONFIGURED;
     }
     return {
       content: [{ type: "text", text: JSON.stringify(data, null, 2) }]
@@ -420,6 +465,9 @@ var xmlParser = new XMLParser({
   attributeNamePrefix: "@_"
 });
 function resolveTarget(firewallParam) {
+  const configError2 = getConfigError();
+  if (configError2)
+    return { success: false, error: configError2 };
   if (isMultiFirewall() && !firewallParam) {
     return {
       success: false,
@@ -428,6 +476,14 @@ function resolveTarget(firewallParam) {
   }
   const entry = resolveFirewall(firewallParam);
   if (!entry) {
+    const entries2 = getFirewallEntries();
+    const keyless = firewallParam ? entries2.find((e) => e.name === firewallParam) : entries2[0];
+    if (keyless) {
+      return {
+        success: false,
+        error: `No API key available for firewall '${keyless.name}'. If its key is in the system keychain, the Claude plugin can't read it: have the user add "api_key" to that entry in firewalls.json, in an editor and not in the conversation.`
+      };
+    }
     if (firewallParam) {
       return {
         success: false,
@@ -436,7 +492,7 @@ function resolveTarget(firewallParam) {
     }
     return {
       success: false,
-      error: "No firewall configured. Set PANOS_HOST/PANOS_API_KEY environment variables or provide a firewalls.json config file."
+      error: NOT_CONFIGURED
     };
   }
   return { host: entry.host, apiKey: entry.api_key, verifySSL: entry.verify_ssl };
@@ -3008,9 +3064,10 @@ function registerUtilityTools(server) {
 }
 
 // dist/index.js
-var VERSION = "1.3.45";
+var VERSION = "1.3.46";
 var INSTRUCTIONS = `Manages Palo Alto Networks firewalls and Panorama through the PAN-OS XML API.
 
+- If no firewall is configured, the tools return setup steps: guide the user through them. Never ask for an API key or password in the conversation.
 - Call list_firewalls first when the target is unclear. If it reports firewall_param_required, pass "firewall" to every tool.
 - Tools labelled [MODIFIES CONFIG] only stage changes in the candidate configuration. Nothing reaches live traffic until commit runs; on Panorama that is panorama_commit, then panorama_push_to_devices.
 - Before committing or pushing, show the user the staged changes and get their confirmation.
@@ -3039,7 +3096,7 @@ function createServer() {
 async function main() {
   await loadFirewallConfig();
   if (!isKeychainAvailable()) {
-    process.stderr.write("[panos-mcp] WARNING: System keychain unavailable \u2014 API keys are stored in plaintext. Install a keychain provider (macOS Keychain, libsecret on Linux, Windows Credential Manager) and re-run `panos-mcp keygen` to migrate keys to secure storage.\n");
+    process.stderr.write("[panos-mcp] WARNING: System keychain unavailable \u2014 API keys are stored in plaintext. Install a keychain provider (macOS Keychain, libsecret on Linux, Windows Credential Manager) and restart the server to migrate keys to secure storage.\n");
   }
   try {
     const proxy = describeProxy();
