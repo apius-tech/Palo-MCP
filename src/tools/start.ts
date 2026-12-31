@@ -21,11 +21,11 @@ async function check(name: string | undefined, host: string) {
     ? target
     : await withTimeout(executeOpCommand("<show><system><info></info></system></show>", target));
   const label = { ...(name && { name }), host };
-  if (!result.success) {
-    const error = result.error ?? "Unknown error";
+  const system = result.data?.system;
+  if (!result.success || !system) {
+    const error = result.success ? "The answer is not PAN-OS system information" : (result.error ?? "Unknown error");
     return { ...label, connected: false as const, error, what_to_do: explainFailure(error) };
   }
-  const system = result.data?.system ?? {};
   const model = String(system.model ?? "");
   return {
     ...label,
@@ -88,7 +88,7 @@ async function getStarted() {
     ready: true,
     firewalls,
     changes:
-      "Whether changes are possible depends on the admin account behind the API key. A change is only staged at first; it reaches live traffic only after a commit. Get the user's confirmation before committing.",
+      "Whether changes are possible depends on the admin account behind the API key. A configuration change is only staged at first and reaches live traffic after a commit. Commands sent with run_op_command can take effect at once. Get the user's confirmation before either.",
     try_asking: suggestions(connected.find((f) => !f.panorama)?.hostname, connected.find((f) => f.panorama)?.hostname),
   };
 }

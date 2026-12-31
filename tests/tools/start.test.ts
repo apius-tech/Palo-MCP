@@ -73,6 +73,16 @@ describe("get_started", () => {
     vi.mocked(getFirewallEntries).mockReturnValue([]);
   });
 
+  it("isn't ready when something other than PAN-OS answers", async () => {
+    vi.mocked(getFirewallEntries).mockReturnValueOnce([entry("portal")]);
+    vi.mocked(resolveTarget).mockReturnValueOnce({ host: "portal", apiKey: "SECRETKEY", verifySSL: false });
+    vi.mocked(executeOpCommand).mockResolvedValueOnce({ success: true, data: "OK" });
+
+    const result = await getStarted();
+    expect(result.ready).toBe(false);
+    expect(result.firewalls[0].what_to_do).toContain("Something else answered");
+  });
+
   it("explains a failed connection of the only firewall", async () => {
     vi.mocked(resolveFirewall).mockReturnValueOnce({ name: "env", host: "env-host", api_key: "SECRETKEY", verify_ssl: false });
     vi.mocked(resolveTarget).mockReturnValue({ host: "env-host", apiKey: "SECRETKEY", verifySSL: false });

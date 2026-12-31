@@ -36,7 +36,8 @@ export function setupSteps(): string[] {
 /** The likely cause of a failed connection, in words a new user can act on. */
 export function explainFailure(error: string): string {
   if (/no API key available/i.test(error)) return "Add the missing key as the error says, then start a new session.";
-  if (/invalid cred|HTTP 40[13]|code":"?(16|22|403)\b/i.test(error)) return "The API key is wrong or no longer valid (changing the admin's password invalidates it), or the admin's role doesn't allow the XML API. Create a new key.";
+  if (/invalid cred|HTTP 40[13]|code":"?(16|22|403)\b/i.test(error)) return "The API key is wrong or no longer valid (changing the admin's password invalidates it), or the admin's role doesn't allow the XML API. First check the role (Device > Admin Roles > XML API) or use an admin that has access: a new key doesn't add permissions. If the role is right, create a new key.";
+  if (/not PAN-OS/.test(error)) return "Something else answered at this address, such as a login page or a proxy. Check that it is the management address of the firewall or Panorama.";
   if (/ENOTFOUND|EAI_AGAIN/.test(error)) return "The hostname can't be found: check it for typos, and whether it resolves only over VPN.";
   if (/certificate|self.signed|CERT_/i.test(error)) return "The firewall's certificate isn't trusted by this computer. Best install the CA that signed it. Turning off the certificate check for this firewall also works, but only do that on a management network you trust.";
   if (/timed? ?out|ETIMEDOUT|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|no answer/i.test(error)) return "This computer can't reach the management interface: check the address, VPN, a proxy, and the firewall's permitted IP addresses.";
