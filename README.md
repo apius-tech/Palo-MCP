@@ -54,8 +54,8 @@ The key is the text between `<key>` and `</key>`. If curl rejects the certificat
 
 | You use | Go to |
 |---|---|
-| Chat in **Claude Desktop**, one firewall | [Desktop Extension](#claude-desktop--desktop-extension-single-firewall): one file, no terminal, no Node.js setup |
-| Chat in **Claude Desktop**, several firewalls | [npx](#claude-desktop--npx-single-or-multiple-firewalls) |
+| **The Claude app** on your computer (chat and Cowork), one firewall | [Desktop Extension](#claude-desktop--desktop-extension-single-firewall): one file, no terminal, no Node.js setup |
+| **The Claude app**, several firewalls | [npx](#claude-desktop--npx-single-or-multiple-firewalls) |
 | **Claude Code** | [Claude plugin](#claude-plugin-claude-code) |
 | **Cursor** or another MCP client | [Cursor](#cursor) |
 
@@ -119,7 +119,7 @@ If you installed it under its old name, `apius-panos-mcp@apius-panos`, updating 
 claude plugin marketplace remove apius-panos
 ```
 
-The plugin itself is on the [`claude-plugin`](https://github.com/apius-tech/PaloPANOS-MCP/tree/claude-plugin) branch, which every release updates. You can also download that branch as a zip and upload it in claude.ai under **Customize > Plugins > Add > Upload plugin**. Its server runs in Claude Code, but not in regular chat. Cowork is not tested yet. The plugin's [README](plugin/README.md) covers configuration. To change the plugin, edit `plugin/`, not the `claude-plugin` branch, which `scripts/publish-plugin.js` regenerates on every release.
+The plugin itself is on the [`claude-plugin`](https://github.com/apius-tech/PaloPANOS-MCP/tree/claude-plugin) branch, which every release updates. You can also download that branch as a zip and upload it in claude.ai under **Customize > Plugins > Add > Upload plugin**. Use it in Claude Code. In the Claude app use the desktop extension, because the app doesn't ask for a plugin's settings. The plugin's [README](plugin/README.md) covers configuration. To change the plugin, edit `plugin/`, not the `claude-plugin` branch, which `scripts/publish-plugin.js` regenerates on every release.
 
 ### Cursor
 
