@@ -3198,7 +3198,7 @@ function registerUtilityTools(server) {
 }
 
 // dist/index.js
-var VERSION = "1.3.48";
+var VERSION = "1.3.49";
 var INSTRUCTIONS = `Manages Palo Alto Networks firewalls and Panorama through the PAN-OS XML API.
 
 - When someone uses this server for the first time, asks what it can do, or a tool reports missing settings or a failed connection, call get_started and guide them through its answer in their language, one step at a time. Never ask for an API key or password in the conversation.
