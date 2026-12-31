@@ -1,6 +1,6 @@
 {
-  "name": "apius-panos-mcp",
-  "displayName": "PanOS MCP by Apius",
+  "name": "apius-palo-panos",
+  "displayName": "Palo PanOS MCP by Apius",
   "description": "Inspect and manage Palo Alto Networks PA-Series firewalls and Panorama from Claude: security and NAT policies, objects, routing, VPN, logs, WildFire, GlobalProtect, and decryption, with staged commits and read-only inspection. 117 tools, running locally against your own firewall's XML API.",
   "author": {
     "name": "Apius Technologies SA",

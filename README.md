@@ -1,4 +1,4 @@
-# PanOS MCP Server
+# Palo PanOS MCP by Apius
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![GitHub stars](https://img.shields.io/github/stars/apius-tech/PaloPANOS-MCP)](https://github.com/apius-tech/PaloPANOS-MCP/stargazers)
@@ -93,14 +93,20 @@ claude mcp add panos -- npx -y github:apius-tech/PaloPANOS-MCP \
 
 ### Claude plugin (Claude Code and Cowork)
 
-The **`apius-panos-mcp`** plugin bundles this server with a skill that makes Claude stage changes and ask before committing. Install it from this repository's marketplace:
+The **`apius-palo-panos`** plugin bundles this server with a skill that makes Claude stage changes and ask before committing. Install it from this repository's marketplace:
 
 ```bash
 claude plugin marketplace add apius-tech/PaloPANOS-MCP
-claude plugin install apius-panos-mcp@apius-panos
+claude plugin install apius-palo-panos@apius-palo-panos
 ```
 
-Then start Claude Code, run `/plugin configure apius-panos-mcp@apius-panos`, and enter your firewall host and API key. To get new releases, run `claude plugin marketplace update apius-panos` and `claude plugin update apius-panos-mcp@apius-panos`, or turn on auto-update for the marketplace in `/plugin`.
+Then start Claude Code, run `/plugin configure apius-palo-panos@apius-palo-panos`, and enter your firewall host and API key. To get new releases, run `claude plugin marketplace update apius-palo-panos` and `claude plugin update apius-palo-panos@apius-palo-panos`, or turn on auto-update for the marketplace in `/plugin`.
+
+If you installed it under its old name, `apius-panos-mcp@apius-panos`, updating doesn't carry over. Remove the old marketplace, which also removes the plugin and its saved API key, then install and configure it again as above:
+
+```bash
+claude plugin marketplace remove apius-panos
+```
 
 The plugin itself is on the [`claude-plugin`](https://github.com/apius-tech/PaloPANOS-MCP/tree/claude-plugin) branch, which every release updates. You can also download that branch as a zip and upload it in claude.ai under **Customize > Plugins > Add > Upload plugin**. Local MCP servers run in Claude Code and in Cowork sessions on your computer, but not in regular chat. The plugin's [README](plugin/README.md) covers configuration. To change the plugin, edit `plugin/`, not the `claude-plugin` branch, which `scripts/publish-plugin.js` regenerates on every release.
 

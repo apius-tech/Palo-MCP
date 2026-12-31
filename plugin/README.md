@@ -1,4 +1,4 @@
-# PanOS MCP by Apius
+# Palo PanOS MCP by Apius
 
 Inspect and manage Palo Alto Networks PA-Series firewalls and Panorama from a conversation with Claude. The plugin runs the open-source [PanOS MCP server](https://github.com/apius-tech/PaloPANOS-MCP) locally and gives Claude 117 tools across security and NAT policy, address and service objects, routing, User-ID, IPSec and GlobalProtect VPN, logs, WildFire, certificates and decryption, licenses, and Panorama device groups and templates. It also ships a skill that makes Claude stage changes, show you the diff, and commit only after you confirm.
 
@@ -18,10 +18,10 @@ If you don't install it from Anthropic's plugin directory, use this repository's
 
 ```bash
 claude plugin marketplace add apius-tech/PaloPANOS-MCP
-claude plugin install apius-panos-mcp@apius-panos
+claude plugin install apius-palo-panos@apius-palo-panos
 ```
 
-Then run `/plugin configure apius-panos-mcp@apius-panos` in Claude Code.
+Then run `/plugin configure apius-palo-panos@apius-palo-panos` in Claude Code.
 
 ## Set up
 
