@@ -3008,7 +3008,7 @@ function registerUtilityTools(server) {
 }
 
 // dist/index.js
-var VERSION = "1.3.44";
+var VERSION = "1.3.45";
 var INSTRUCTIONS = `Manages Palo Alto Networks firewalls and Panorama through the PAN-OS XML API.
 
 - Call list_firewalls first when the target is unclear. If it reports firewall_param_required, pass "firewall" to every tool.
