@@ -27,6 +27,7 @@ const VERSION = "1.3.39";
 
 const INSTRUCTIONS = `Manages Palo Alto Networks firewalls and Panorama through the PAN-OS XML API.
 
+- If no firewall is configured, the tools return setup steps: guide the user through them. Never ask for an API key or password in the conversation.
 - Call list_firewalls first when the target is unclear. If it reports firewall_param_required, pass "firewall" to every tool.
 - Tools labelled [MODIFIES CONFIG] only stage changes in the candidate configuration. Nothing reaches live traffic until commit runs; on Panorama that is panorama_commit, then panorama_push_to_devices.
 - Before committing or pushing, show the user the staged changes and get their confirmation.
@@ -62,7 +63,7 @@ async function main() {
     process.stderr.write(
       "[panos-mcp] WARNING: System keychain unavailable — API keys are stored in plaintext. " +
       "Install a keychain provider (macOS Keychain, libsecret on Linux, Windows Credential Manager) " +
-      "and re-run `panos-mcp keygen` to migrate keys to secure storage.\n"
+      "and restart the server to migrate keys to secure storage.\n"
     );
   }
   try {

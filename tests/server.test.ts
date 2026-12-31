@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { build } from "esbuild";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // Drives the real server over stdio, in both protocol eras.
@@ -15,8 +15,8 @@ beforeAll(async () => {
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-async function exchange(messages: Array<Record<string, unknown>>): Promise<any[]> {
-  const env = { PATH: process.env.PATH, PANOS_FIREWALLS_CONFIG: join(dir, "none.json") };
+async function exchange(messages: Array<Record<string, unknown>>, settings: Record<string, string> = {}): Promise<any[]> {
+  const env = { PATH: process.env.PATH, PANOS_FIREWALLS_CONFIG: join(dir, "none.json"), ...settings };
   const child = spawn(process.execPath, [entry], { env, stdio: ["pipe", "pipe", "ignore"] });
   const expected = messages.filter((m) => "id" in m).length;
   const replies: any[] = [];
@@ -61,6 +61,36 @@ describe("stdio server", () => {
       expect(tool.annotations.readOnlyHint, tool.name).toBe(tool.description.startsWith("[READ-ONLY]"));
       expect(tool.annotations.destructiveHint, tool.name).toBe(!tool.annotations.readOnlyHint);
     }
+  });
+
+  const call = (id: number, name: string) => ({ id, method: "tools/call", params: { name, arguments: {}, _meta: meta } });
+
+  it.each([
+    ["no settings", {}],
+    ["empty settings", { PANOS_HOST: "", PANOS_API_KEY: "" }],
+    ["settings the client didn't fill in", { PANOS_HOST: "${user_config.host}", PANOS_API_KEY: "${user_config.api_key}" }],
+    ["a host without a key", { PANOS_HOST: "fw.example.test" }],
+  ])("guides a new user through the setup with %s", async (_, settings) => {
+    const [list, info] = await exchange([call(1, "list_firewalls"), call(2, "get_firewall_info")], settings);
+    const data = JSON.parse(list.result.content[0].text);
+    expect(data.firewalls).toEqual([]);
+    expect(data.setup).toContain("Claude Desktop extension");
+    expect(info.result.content[0].text).toContain("Claude Desktop extension");
+  });
+
+  it("keeps serving with a broken firewalls.json and doesn't quote its keys", async () => {
+    const path = join(dir, "broken.json");
+    writeFileSync(path, '{"firewalls":[{"name":"a","host":"h","api_key":"SECRETKEY" "x"}]}');
+    const [list, info] = await exchange([call(1, "list_firewalls"), call(2, "get_firewall_info")], { PANOS_FIREWALLS_CONFIG: path });
+    expect(JSON.parse(list.result.content[0].text).setup).toContain("isn't valid JSON");
+    expect(info.result.isError).toBe(true);
+    expect(info.result.content[0].text).toContain("isn't valid JSON");
+    expect(JSON.stringify([list, info])).not.toContain("SECRET");
+
+    writeFileSync(path, '{"firewalls":[{"name":"a","api_key":"SECRETKEY"}]}');
+    const [missing] = await exchange([call(1, "get_firewall_info")], { PANOS_FIREWALLS_CONFIG: path });
+    expect(missing.result.content[0].text).toContain("firewalls.0.host");
+    expect(missing.result.content[0].text).not.toContain("SECRET");
   });
 
   it("serves 2026-07-28 clients", async () => {

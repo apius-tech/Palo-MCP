@@ -6,6 +6,8 @@ import type { TLSSocket } from "tls";
 vi.mock("../../src/config/firewalls.js", () => ({
   resolveFirewall: vi.fn(),
   isMultiFirewall: vi.fn(),
+  getConfigError: vi.fn(() => null),
+  getFirewallEntries: vi.fn(() => []),
 }));
 
 vi.mock("../../src/api/proxy.js", () => ({
@@ -13,7 +15,7 @@ vi.mock("../../src/api/proxy.js", () => ({
   describeProxy: vi.fn(),
 }));
 
-import { resolveFirewall, isMultiFirewall } from "../../src/config/firewalls.js";
+import { getConfigError, getFirewallEntries, resolveFirewall, isMultiFirewall } from "../../src/config/firewalls.js";
 import { connectTo, describeProxy } from "../../src/api/proxy.js";
 import {
   commitAll,
@@ -29,6 +31,7 @@ import {
   type ApiResponse,
   type FirewallTarget,
 } from "../../src/api/client.js";
+import { NOT_CONFIGURED } from "../../src/config/setup-help.js";
 
 const target: FirewallTarget = {
   host: "firewall.example.test",
@@ -43,7 +46,7 @@ const apiErrorXml = '<response status="error" code="7"><msg><line>Invalid XPath<
 const apiError = { success: false, error: 'PanOS API Error: {"line":"Invalid XPath"}' };
 const noTargetError = {
   success: false,
-  error: "No firewall configured. Set PANOS_HOST/PANOS_API_KEY environment variables or provide a firewalls.json config file.",
+  error: NOT_CONFIGURED,
 };
 
 function successXml(result: string) {
@@ -142,6 +145,19 @@ describe("resolveTarget", () => {
     });
 
     expect(resolveTarget()).toEqual({ ...target, verifySSL: false });
+  });
+
+  it.each([undefined, "lab"])("explains an entry without a key (firewall: %s)", (name) => {
+    vi.mocked(getFirewallEntries).mockReturnValueOnce([{ name: "lab", host: target.host, verify_ssl: false }]);
+
+    expect(resolveTarget(name)).toMatchObject({ success: false, error: expect.stringContaining("No API key available for firewall 'lab'") });
+  });
+
+  it("reports a broken firewalls.json before anything else", () => {
+    vi.mocked(getConfigError).mockReturnValueOnce("firewalls.json isn't valid JSON");
+
+    expect(resolveTarget()).toEqual({ success: false, error: "firewalls.json isn't valid JSON" });
+    expect(resolveFirewall).not.toHaveBeenCalled();
   });
 
   it("reports an unknown firewall name", () => {
