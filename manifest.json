@@ -1,6 +1,7 @@
 {
   "manifest_version": "0.3",
   "name": "panos-mcp",
+  "display_name": "Palo PanOS MCP by Apius",
   "version": "1.3.39",
   "description": "Control Palo Alto Networks PA-Series firewalls and Panorama with AI. 118 tools across 16 modules: security policies, NAT, objects, VPN, logs, WildFire, GlobalProtect, decryption, and more. Supports staged commits and read-only inspection. For multi-firewall setups use the CLI mode — see github.com/apius-tech/PaloPANOS-MCP.",
   "author": { "name": "Apius Technologies SA", "url": "https://github.com/apius-tech" },

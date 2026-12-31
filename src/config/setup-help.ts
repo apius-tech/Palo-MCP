@@ -13,7 +13,7 @@ const PREPARE = [
 ];
 
 const PLUGIN = 'Claude Code: open /plugin, select "Palo PanOS MCP by Apius", configure it with the host and key, then start a new session.';
-const EXTENSION = "Claude Desktop: Settings > Extensions > the PanOS extension > Configure. Enter the host and key, save, and start a new conversation.";
+const EXTENSION = "Claude Desktop: Settings > Extensions > Palo PanOS MCP by Apius > Configure. Enter the host and key, save, and start a new conversation.";
 const OTHER = "Other MCP clients: set PANOS_HOST and PANOS_API_KEY in the server's \"env\" settings and restart the client.";
 const SEVERAL = `Several firewalls: list them in ~/.config/panos-mcp/firewalls.json instead, as described in ${SETUP_GUIDE_URL}`;
 

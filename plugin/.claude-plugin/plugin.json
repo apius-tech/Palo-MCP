@@ -1,7 +1,7 @@
 {
   "name": "apius-palo-panos",
   "displayName": "Palo PanOS MCP by Apius",
-  "description": "Inspect and manage Palo Alto Networks PA-Series firewalls and Panorama from Claude: security and NAT policies, objects, routing, VPN, logs, WildFire, GlobalProtect, and decryption, with staged commits and read-only inspection. 118 tools, running locally in Claude Code. For chat in Claude Desktop, use the desktop extension linked in the README.",
+  "description": "Inspect and manage Palo Alto Networks PA-Series firewalls and Panorama from Claude: security and NAT policies, objects, routing, VPN, logs, WildFire, GlobalProtect, and decryption, with staged commits and read-only inspection. 118 tools, running locally in Claude Code. For the Claude app, use the desktop extension linked in the README.",
   "author": {
     "name": "Apius Technologies SA",
     "url": "https://github.com/apius-tech"
