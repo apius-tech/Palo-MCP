@@ -82,6 +82,12 @@ function envSetting(name) {
   const value = (process.env[name] ?? "").trim();
   return value.startsWith("${") ? "" : value;
 }
+function envFirewall() {
+  const host = sanitizeHost(envSetting("PANOS_HOST"));
+  const api_key = envSetting("PANOS_API_KEY");
+  const verify_ssl = /^(1|true)$/i.test(process.env.PANOS_VERIFY_SSL?.trim() ?? "");
+  return host && api_key ? { name: "env", host, api_key, verify_ssl } : null;
+}
 var configError = null;
 function getConfigError() {
   return configError;
@@ -110,6 +116,8 @@ async function loadFirewallConfig() {
   keyMap.clear();
   configError = null;
   await initKeychain();
+  if (process.env.PANOS_MCP_INSTALL === "extension" && envFirewall())
+    return;
   const configPath = getConfigPath();
   let raw;
   try {
@@ -166,6 +174,8 @@ async function loadFirewallConfig() {
         keyMap.set(e.name, fileEntry.api_key);
     }
   }
+  if (keyMap.size === 0 && envFirewall())
+    entries = [];
 }
 function resolveFirewall(name) {
   if (name) {
@@ -186,12 +196,7 @@ function resolveFirewall(name) {
   }
   if (entries.length > 1)
     return null;
-  const host = sanitizeHost(envSetting("PANOS_HOST"));
-  const api_key = envSetting("PANOS_API_KEY");
-  const verify_ssl = /^(1|true)$/i.test(process.env.PANOS_VERIFY_SSL?.trim() ?? "");
-  if (host && api_key)
-    return { name: "env", host, api_key, verify_ssl };
-  return null;
+  return envFirewall();
 }
 function isMultiFirewall() {
   return entries.length > 1;
@@ -3193,7 +3198,7 @@ function registerUtilityTools(server) {
 }
 
 // dist/index.js
-var VERSION = "1.3.47";
+var VERSION = "1.3.48";
 var INSTRUCTIONS = `Manages Palo Alto Networks firewalls and Panorama through the PAN-OS XML API.
 
 - When someone uses this server for the first time, asks what it can do, or a tool reports missing settings or a failed connection, call get_started and guide them through its answer in their language, one step at a time. Never ask for an API key or password in the conversation.
