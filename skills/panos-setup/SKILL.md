@@ -18,10 +18,9 @@ Check whether PanOS tools such as `get_started` are available to you.
 
 | App | What to do |
 |---|---|
-| Chat in Claude Desktop | A plugin's local server doesn't run in chat. Use the desktop extension: download `panos-mcp.mcpb` from <https://github.com/apius-tech/PaloPANOS-MCP/releases/latest>, double-click it, and enter the firewall host and API key in the form. Do step 2 first. |
-| claude.ai in a browser, or mobile | Can't reach a firewall from there. Use Claude Desktop with the extension, or Claude Code, on a computer that can reach the firewall. |
+| The Claude app on a computer (chat and Cowork are one there) | The app doesn't ask for a plugin's settings, so use the desktop extension: download `panos-mcp.mcpb` from <https://github.com/apius-tech/PaloPANOS-MCP/releases/latest>, double-click it, and enter the firewall host and API key in the form. Do step 2 first. If the app refuses to install it, an admin of their Team or Enterprise plan may have restricted extensions. |
+| claude.ai in a browser, or mobile | The plugin's server can't run here, only its skills load. Continue on a computer that can reach the firewall, with the Claude app and the extension, or with Claude Code. |
 | Claude Code | Check that `node --version` is 22.19 or later, that the plugin is enabled in `/plugin`, and the server's status in `/mcp`. |
-| Cowork | Not tested, and the app may not pass the settings to the plugin. Suggest Claude Code, or the desktop extension in chat. |
 
 ## 2. Get the host and an API key
 
