@@ -37,6 +37,14 @@ function envSetting(name: string): string {
   return value.startsWith("${") ? "" : value;
 }
 
+/** The firewall from the settings form or the environment, if both host and key are set. */
+function envFirewall(): FirewallEntry | null {
+  const host = sanitizeHost(envSetting("PANOS_HOST"));
+  const api_key = envSetting("PANOS_API_KEY");
+  const verify_ssl = /^(1|true)$/i.test(process.env.PANOS_VERIFY_SSL?.trim() ?? "");
+  return host && api_key ? { name: "env", host, api_key, verify_ssl } : null;
+}
+
 let configError: string | null = null;
 
 /** Why firewalls.json couldn't be used, or null. */
@@ -73,6 +81,10 @@ export async function loadFirewallConfig(): Promise<void> {
   configError = null;
 
   await initKeychain();
+
+  // The desktop extension manages the one firewall from its form. A firewalls.json
+  // left by another installation must not send requests to a different one.
+  if (process.env.PANOS_MCP_INSTALL === "extension" && envFirewall()) return;
 
   const configPath = getConfigPath();
 
@@ -140,6 +152,9 @@ export async function loadFirewallConfig(): Promise<void> {
       if (fileEntry?.api_key) keyMap.set(e.name, fileEntry.api_key);
     }
   }
+
+  // Not one usable key in the file, e.g. all are in a keychain this installation can't read.
+  if (keyMap.size === 0 && envFirewall()) entries = [];
 }
 
 export function resolveFirewall(name?: string): FirewallEntry | null {
@@ -161,12 +176,7 @@ export function resolveFirewall(name?: string): FirewallEntry | null {
   if (entries.length > 1) return null;
 
   // No config entries — fall back to env vars
-  const host = sanitizeHost(envSetting("PANOS_HOST"));
-  const api_key = envSetting("PANOS_API_KEY");
-  const verify_ssl = /^(1|true)$/i.test(process.env.PANOS_VERIFY_SSL?.trim() ?? "");
-  if (host && api_key) return { name: "env", host, api_key, verify_ssl };
-
-  return null;
+  return envFirewall();
 }
 
 export function isMultiFirewall(): boolean {
