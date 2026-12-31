@@ -68,6 +68,7 @@ Then ask ***"Help me get started with Palo PanOS"***. Claude checks the setup, l
 1. Download [`panos-mcp.mcpb`](https://github.com/apius-tech/PaloPANOS-MCP/releases/latest/download/panos-mcp.mcpb)
 2. Double-click the file — Claude Desktop opens an install dialog
 3. Enter your **Firewall Host** and **API Key** when prompted
+4. Turn on **Verify TLS certificate** if your system trusts the firewall's certificate. It's off by default because most firewalls use a self-signed one
 
 The API key is stored securely in your OS keychain, not in plaintext config files.
 

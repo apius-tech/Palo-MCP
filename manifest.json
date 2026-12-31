@@ -17,7 +17,8 @@
       "env": {
         "PANOS_MCP_INSTALL": "extension",
         "PANOS_HOST": "${user_config.host}",
-        "PANOS_API_KEY": "${user_config.api_key}"
+        "PANOS_API_KEY": "${user_config.api_key}",
+        "PANOS_VERIFY_SSL": "${user_config.verify_ssl}"
       }
     }
   },
@@ -154,6 +155,13 @@
       "description": "PAN-OS XML API key, best for a read-only admin. How to create one: github.com/apius-tech/PaloPANOS-MCP#prerequisites",
       "sensitive": true,
       "required": true
+    },
+    "verify_ssl": {
+      "type": "boolean",
+      "title": "Verify TLS certificate",
+      "description": "Check the firewall's TLS certificate. Turn on if it has a certificate your system trusts; leave off for a self-signed one.",
+      "default": false,
+      "required": false
     }
   }
 }
