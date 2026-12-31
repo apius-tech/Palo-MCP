@@ -35,10 +35,10 @@ Then ask Claude: ***"Help me get started with Palo PanOS"***. It checks the setu
 Use a separate admin for this, with a read-only role if you only want to inspect. The role must allow the XML API (**Device > Admin Roles > XML API**). In your own terminal, with your own values:
 
 ```bash
-curl -k "https://FIREWALL/api/?type=keygen" --data-urlencode "user=USERNAME" --data-urlencode "password=PASSWORD"
+curl "https://FIREWALL/api/?type=keygen" --data-urlencode "user=USERNAME" --data-urlencode "password=PASSWORD"
 ```
 
-The key is the text between `<key>` and `</key>`. `-k` skips the certificate check, which a self-signed certificate needs, so run it from a trusted management network. Changing that admin's password invalidates the key. More in the [PAN-OS documentation](https://docs.paloaltonetworks.com/ngfw/api/api-authentication-and-security/generate-api-key).
+The key is the text between `<key>` and `</key>`. If curl rejects the certificate, which is usual for a self-signed one, add `--cacert` with the firewall's CA certificate. `-k` skips the check instead, so whoever answers at that address gets the password: use it only on a management network you trust. The command stays in your shell history with the password in it, so remove it there afterwards. Changing that admin's password invalidates the key. More in the [PAN-OS documentation](https://docs.paloaltonetworks.com/ngfw/api/api-authentication-and-security/generate-api-key).
 
 ### Single firewall (Claude Code)
 

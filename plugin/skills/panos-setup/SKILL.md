@@ -29,10 +29,10 @@ Check whether PanOS tools such as `get_started` are available to you.
 - **API key:** the user runs this in their own terminal, with their own values, and copies the text between `<key>` and `</key>`:
 
   ```
-  curl -k "https://FIREWALL/api/?type=keygen" --data-urlencode "user=USERNAME" --data-urlencode "password=PASSWORD"
+  curl "https://FIREWALL/api/?type=keygen" --data-urlencode "user=USERNAME" --data-urlencode "password=PASSWORD"
   ```
 
-  `-k` skips the certificate check, which most firewalls with a self-signed certificate need. Changing the admin's password invalidates the key.
+  If curl rejects the certificate, which is usual for a self-signed one, add `--cacert` with the firewall's CA certificate. `-k` skips the check instead, so whoever answers at that address gets the password: suggest it only for a management network the user trusts, and say why. The command stays in the shell history with the password in it, so the user should remove it there. Changing the admin's password invalidates the key.
 - **Suggest a separate read-only admin.** With such a key Claude can look but not change anything. The admin's role must allow the XML API (Device > Admin Roles > XML API).
 
 ## 3. Enter them
@@ -59,6 +59,6 @@ If it fails:
 |---|---|
 | Timeout, `ECONNREFUSED`, `EHOSTUNREACH` | Computer can't reach the management interface: VPN, a proxy, or the firewall's permitted IP addresses |
 | `ENOTFOUND` | Typo in the host, or its name resolves only over VPN |
-| Certificate error | Self-signed certificate: turn off **Verify TLS certificate** or install the CA |
+| Certificate error | Self-signed certificate: best install the CA; turn off **Verify TLS certificate** only on a trusted management network |
 | Invalid credential, 403 | Wrong or invalidated key, or the admin's role doesn't allow the XML API |
 | Server doesn't start | Node.js is missing or older than 22.19 |
